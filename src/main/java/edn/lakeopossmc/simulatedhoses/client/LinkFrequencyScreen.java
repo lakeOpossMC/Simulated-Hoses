@@ -59,7 +59,7 @@ public class LinkFrequencyScreen extends AbstractSimiContainerScreen<LinkFrequen
             return;
         }
         final int x = this.leftPos + LinkFrequencyMenu.PANEL_X;
-        graphics.blit(holder.getFrequencyTexture(), x, this.topPos, 0, holder.getFrequencyPanelV(), PANEL_WIDTH, LinkFrequencyMenu.PANEL_HEIGHT);
+        graphics.blit(holder.getFrequencyTexture(), x, this.topPos, holder.getFrequencyPanelU(), holder.getFrequencyPanelV(), PANEL_WIDTH, LinkFrequencyMenu.PANEL_HEIGHT);
 
         final PanelButton hovered = this.buttonAt(mouseX, mouseY);
         for (final PanelButton button : PanelButton.values()) {

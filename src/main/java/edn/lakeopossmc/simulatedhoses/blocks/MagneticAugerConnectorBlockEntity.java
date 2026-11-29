@@ -68,7 +68,9 @@ public class MagneticAugerConnectorBlockEntity extends FlexibleAugerConnectorBlo
     private static final int LOCK_TICKS = 6;
     // * How long either magnet may be unpowered before they let go of each other [ticks]
     private static final int POWER_GRACE = 20;
-    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/flexible_auger_connector_gui.png");
+    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/link_frequency_gui.png");
+    private static final int FREQUENCY_PANEL_U = 140;
+    private static final int FREQUENCY_PANEL_V = 184;
 
     private static final Set<MagneticAugerConnectorBlockEntity> SMOOTHING = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -210,8 +212,13 @@ public class MagneticAugerConnectorBlockEntity extends FlexibleAugerConnectorBlo
     }
 
     @Override
+    public int getFrequencyPanelU() {
+        return FREQUENCY_PANEL_U;
+    }
+
+    @Override
     public int getFrequencyPanelV() {
-        return 0;
+        return FREQUENCY_PANEL_V;
     }
 
     @Override

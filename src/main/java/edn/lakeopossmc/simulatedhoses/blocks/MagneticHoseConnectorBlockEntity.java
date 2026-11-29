@@ -21,6 +21,7 @@ import dev.simulated_team.simulated.index.SimSoundEvents;
 import dev.simulated_team.simulated.util.SimMathUtils;
 import dev.simulated_team.simulated.util.SimMovementContext;
 import net.createmod.catnip.math.VecHelper;
+import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.hose.HoseEndpoint;
 import edn.lakeopossmc.simulatedhoses.hose.MagnetFieldEmitter;
 import edn.lakeopossmc.simulatedhoses.hose.MagneticHosePair;
@@ -31,10 +32,17 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -55,12 +63,16 @@ import java.util.UUID;
 // --- MAGNETIC HOSE CONNECTOR BLOCK ENTITY --- //
 // * While powered it pulls other powered magnetic connectors in until the bases meet
 // * Once the bases touch they couple
-public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity implements SimMagnet {
+// * Also powered by a redstone link frequency set in its screen
+public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity implements SimMagnet, MenuProvider, FrequencyHolder {
     public static final MagnetMap<MagneticHoseConnectorBlockEntity> MAGNETS = new MagnetMap<>();
 
     private static final double TIP_OFFSET = 0.5;
     private static final double MAGNET_OFFSET = 0.4;
     private static final int LOCK_TICKS = 6;
+    private static final int POWER_GRACE = 20;
+    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/link_frequency_gui.png");
+    private static final int FREQUENCY_PANEL_U = 140;
 
     @Nullable
     private BlockPos coupledPos;
@@ -72,6 +84,8 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
     private LockSmoother lockSmoother;
     private double closestPairDistance = Double.MAX_VALUE;
     private final List<MagnetFieldEmitter> fieldEmitters = new ArrayList<>();
+    private final LinkFrequency frequency = new LinkFrequency(this);
+    private int unpoweredTicks;
 
     public MagneticHoseConnectorBlockEntity(final BlockEntityType<?> type, final BlockPos pos, final BlockState state) {
         super(type, pos, state);
@@ -90,7 +104,8 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
             return;
         }
 
-        final boolean powered = this.level.hasNeighborSignal(this.worldPosition) || this.isPoweredByWinch();
+        this.frequency.tick();
+        final boolean powered = this.level.hasNeighborSignal(this.worldPosition) || this.isPoweredByWinch() || this.frequency.isPowered();
         final BlockState state = this.getBlockState();
         if (state.getValue(MagneticHoseConnectorBlock.POWERED) != powered) {
             this.level.setBlock(this.worldPosition, state.setValue(MagneticHoseConnectorBlock.POWERED, powered), 3);
@@ -189,6 +204,47 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
     }
     //#endregion
 
+    //#region // --- REDSTONE LINK FREQUENCY --- //
+    @Override
+    public LinkFrequency getLinkFrequency() {
+        return this.frequency;
+    }
+
+    // * From the screen
+    @Override
+    public void setFrequencies(final ItemStack first, final ItemStack last) {
+        if (this.frequency.set(first, last)) {
+            this.setChanged();
+            this.sendData();
+        }
+    }
+
+    @Override
+    public ResourceLocation getFrequencyTexture() {
+        return FREQUENCY_TEXTURE;
+    }
+
+    @Override
+    public int getFrequencyPanelU() {
+        return FREQUENCY_PANEL_U;
+    }
+
+    @Override
+    public int getFrequencyPanelV() {
+        return 0;
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return this.getBlockState().getBlock().getName();
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(final int id, final Inventory inventory, final Player player) {
+        return new LinkFrequencyMenu(id, inventory, this);
+    }
+    //#endregion
+
     //#region // --- PAIRING AND COUPLING --- //
     private void searchForPairs() {
         if (this.coupledPos != null) {
@@ -238,10 +294,18 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
 
     private void validateCoupling(final boolean powered) {
         final MagneticHoseConnectorBlockEntity partner = this.getCoupledPartner();
-        if (!powered || partner == null || !partner.isPowered() || !this.hasOppositePolarity(partner)) {
+        if (partner == null || !this.hasOppositePolarity(partner)) {
             this.decouple();
             return;
         }
+        if (!powered || !partner.isPowered()) {
+            if (++this.unpoweredTicks >= POWER_GRACE) {
+                this.unpoweredTicks = 0;
+                this.decouple();
+            }
+            return;
+        }
+        this.unpoweredTicks = 0;
 
         if (!this.isLocked()) {
             final double limit = MagneticHosePair.COUPLING_DISTANCE * 2.0;
@@ -529,6 +593,7 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
         if (this.coupledSubLevelId != null) {
             tag.putUUID("CoupledSubLevel", this.coupledSubLevelId);
         }
+        this.frequency.write(tag, registries);
     }
 
     @Override
@@ -536,6 +601,7 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
         super.read(tag, registries, clientPacket);
         this.coupledPos = tag.contains("CoupledTo") ? NbtUtils.readBlockPos(tag, "CoupledTo").orElse(null) : null;
         this.coupledSubLevelId = tag.hasUUID("CoupledSubLevel") ? tag.getUUID("CoupledSubLevel") : null;
+        this.frequency.read(tag, registries);
     }
 
     // * Runs on break and on chunk unload
@@ -543,5 +609,6 @@ public class MagneticHoseConnectorBlockEntity extends HoseConnectorBlockEntity i
     public void invalidate() {
         super.invalidate();
         this.removeLock();
+        this.frequency.leave();
     }
 }

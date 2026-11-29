@@ -90,7 +90,7 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
     private static final int STUCK_GULP_INTERVAL = 16;
     private int stuckGulpCooldown;
     private final LinkFrequency frequency = new LinkFrequency(this);
-    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/funnel_attachment_gui.png");
+    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/link_frequency_gui.png");
 
     public FunnelAttachmentBlockEntity(final BlockEntityType<?> type, final BlockPos pos, final BlockState state) {
         super(type, pos, state);

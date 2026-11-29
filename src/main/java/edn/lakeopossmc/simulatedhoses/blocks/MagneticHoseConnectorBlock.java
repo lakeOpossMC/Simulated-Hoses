@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -67,11 +68,14 @@ public class MagneticHoseConnectorBlock extends HoseConnectorBlock implements Bl
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide());
     }
 
-    // * Sneak clicking with an empty hand flips the poles too
+    // * Sneak clicking with an empty hand opens the frequency screen
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hitResult) {
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
-            flipPolarity(level, pos, state, player);
+            if (!level.isClientSide() && player instanceof final ServerPlayer serverPlayer
+                    && level.getBlockEntity(pos) instanceof final MagneticHoseConnectorBlockEntity connector) {
+                serverPlayer.openMenu(connector, buffer -> buffer.writeBlockPos(pos));
+            }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
         return super.useWithoutItem(state, level, pos, player, hitResult);

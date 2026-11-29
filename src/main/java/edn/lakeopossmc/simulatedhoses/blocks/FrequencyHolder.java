@@ -14,6 +14,10 @@ public interface FrequencyHolder {
 
     ResourceLocation getFrequencyTexture();
 
+    default int getFrequencyPanelU() {
+        return 0;
+    }
+
     int getFrequencyPanelV();
 
     default int getFrequencyButtonsV() {
