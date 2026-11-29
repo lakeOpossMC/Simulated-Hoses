@@ -1,0 +1,44 @@
+{
+	"parent": "simulatedhoses:block/brass_funnel_attachment/block",
+	"display": {
+		"thirdperson_righthand": {
+			"rotation": [-15, 0, 45],
+			"translation": [-1.061, 3.525, -0.275],
+			"scale": [0.375, 0.375, 0.375]
+		},
+		"thirdperson_lefthand": {
+			"rotation": [-15, 0, 45],
+			"translation": [-1.061, 3.525, -0.275],
+			"scale": [0.375, 0.375, 0.375]
+		},
+		"firstperson_righthand": {
+			"rotation": [-90, 0, 45],
+			"translation": [-1.131, 0, -1.131],
+			"scale": [0.4, 0.4, 0.4]
+		},
+		"firstperson_lefthand": {
+			"rotation": [-90, 0, -135],
+			"translation": [1.131, 0, 1.131],
+			"scale": [0.4, 0.4, 0.4]
+		},
+		"ground": {
+			"rotation": [-90, 0, 0],
+			"translation": [0, 3, -1],
+			"scale": [0.25, 0.25, 0.25]
+		},
+		"gui": {
+			"rotation": [-60, 0, -135],
+			"translation": [1.414, -0.707, 1.225],
+			"scale": [0.625, 0.625, 0.625]
+		},
+		"head": {
+			"rotation": [-90, 0, 0],
+			"translation": [0, 3, -4]
+		},
+		"fixed": {
+			"rotation": [-90, 0, 0],
+			"translation": [0, 0, -2],
+			"scale": [0.5, 0.5, 0.5]
+		}
+	}
+}

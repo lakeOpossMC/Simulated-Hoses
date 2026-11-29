@@ -29,7 +29,7 @@ import java.util.Map;
 public final class DyeFluidsClient {
     private static final ResourceLocation STILL = SimulatedHosesMod.asResource("fluid/dye_still");
     private static final ResourceLocation FLOW = SimulatedHosesMod.asResource("fluid/dye_flow");
-    private static final ModelResourceLocation BUCKET_MODEL = ModelResourceLocation.standalone(SimulatedHosesMod.asResource("item/dye_bucket"));
+    private static final ModelResourceLocation BUCKET_MODEL = ModelResourceLocation.standalone(SimulatedHosesMod.asResource("item/dye_bucket/item"));
     private static final ModelResourceLocation BLOCK_MODEL = ModelResourceLocation.standalone(SimulatedHosesMod.asResource("block/dye"));
     private static final int PAINT_LAYER = 1;
     private static final int GLOSS_LAYER = 2;
