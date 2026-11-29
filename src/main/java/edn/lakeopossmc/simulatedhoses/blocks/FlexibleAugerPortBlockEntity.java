@@ -172,11 +172,14 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     }
 
     public Mode getMode() {
-        final FlexibleAugerConnectorBlockEntity connector = this.docking.getCoupledConnector();
-        if (connector == null || this.getSpeed() == 0.0F) {
+        if (this.getSpeed() == 0.0F) {
             return Mode.IDLE;
         }
-        return connector.flowsAway() ? Mode.PULLING : Mode.PUSHING;
+        final FlexibleAugerConnectorBlockEntity connector = this.docking.getCoupledConnector();
+        if (connector != null) {
+            return connector.flowsAway() ? Mode.PULLING : Mode.PUSHING;
+        }
+        return this.getSpeed() * this.getFacing().getAxisDirection().getStep() > 0.0F ? Mode.PULLING : Mode.PUSHING;
     }
 
     private void moveItems(final ServerLevel level) {
