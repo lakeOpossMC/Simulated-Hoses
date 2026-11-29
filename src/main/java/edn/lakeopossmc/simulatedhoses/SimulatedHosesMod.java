@@ -74,6 +74,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(FlexibleAugerBreakPacket::register);
         modEventBus.addListener(FluidBacktanks::fillCreativeBacktanks);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> HoseGrabHandler.serverTick());
+        NeoForge.EVENT_BUS.addListener(HoseFeedback::onServerTick);
 
         NeoForge.EVENT_BUS.addListener(HoseCommonEvents::onLevelTick);
         NeoForge.EVENT_BUS.addListener(FlexibleAugers::onLevelTick);

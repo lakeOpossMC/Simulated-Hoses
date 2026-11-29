@@ -2,13 +2,13 @@ package edn.lakeopossmc.simulatedhoses.items;
 
 import dev.ryanhcode.sable.Sable;
 import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
+import edn.lakeopossmc.simulatedhoses.HoseFeedback;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAuger;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
 import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -92,8 +92,8 @@ public class FlexibleAugerItem extends Item {
     }
 
     private void fail(@Nullable final Player player, final String reason) {
-        if (player != null) {
-            player.displayClientMessage(Component.translatable("item.simulatedhoses.flexible_auger." + reason).withStyle(ChatFormatting.RED), true);
+        if (player instanceof final ServerPlayer serverPlayer) {
+            HoseFeedback.showInvalidOperationMessage(serverPlayer, "item.simulatedhoses.flexible_auger." + reason);
         }
     }
 

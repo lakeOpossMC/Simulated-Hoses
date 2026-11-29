@@ -4,11 +4,11 @@ import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import edn.lakeopossmc.simulatedhoses.HoseFeedback;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.blocks.KineticLinks;
 import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -17,7 +17,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -110,7 +109,7 @@ public final class FlexibleAugers extends SavedData {
         final int segments = auger.segments + (longer ? 1 : -1);
         final String refusal = longer ? "cant_lengthen" : "cant_shorten";
         if (segments < 1 || longer && FlexibleAugerShape.length(segments) > HoseHolderBehavior.maxHoseLength()) {
-            player.displayClientMessage(Component.translatable("item.simulatedhoses.flexible_auger." + refusal).withStyle(ChatFormatting.RED), true);
+            HoseFeedback.showInvalidOperationMessage(player, "item.simulatedhoses.flexible_auger." + refusal);
             return;
         }
         final FlexibleAuger.Anchor a = FlexibleAuger.Anchor.of(level, auger.start);
@@ -134,7 +133,7 @@ public final class FlexibleAugers extends SavedData {
             spring = poses == null ? null : new FlexibleAuger.Spring(poses, 0, null, null);
         }
         if (spring == null) {
-            player.displayClientMessage(Component.translatable("item.simulatedhoses.flexible_auger." + refusal).withStyle(ChatFormatting.RED), true);
+            HoseFeedback.showInvalidOperationMessage(player, "item.simulatedhoses.flexible_auger." + refusal);
             return;
         }
 
