@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "simulatedhoses:flexible_auger_port"
+    }
+  ],
+  "result": {
+    "id": "simulatedhoses:flexible_auger_rear_port",
+    "count": 1
+  }
+}

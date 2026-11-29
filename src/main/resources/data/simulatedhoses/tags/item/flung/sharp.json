@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:pointed_dripstone",
+    "minecraft:cactus",
+    "minecraft:amethyst_cluster",
+    "minecraft:large_amethyst_bud",
+    "minecraft:medium_amethyst_bud",
+    "minecraft:amethyst_shard",
+    "#minecraft:swords",
+    "#minecraft:axes",
+    "minecraft:shears"
+  ]
+}

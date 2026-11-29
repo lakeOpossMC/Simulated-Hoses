@@ -5,6 +5,12 @@
     "simulatedhoses:magnetic_hose_connector",
     "simulatedhoses:hose_winch",
     "simulatedhoses:fluid_quick_connect",
-    "simulatedhoses:pressure_nozzle"
+    "simulatedhoses:pressure_nozzle",
+    "simulatedhoses:flexible_auger_port",
+    "simulatedhoses:flexible_auger_rear_port",
+    "simulatedhoses:flexible_auger_connector",
+    "simulatedhoses:magnetic_auger_connector",
+    "simulatedhoses:andesite_funnel_attachment",
+    "simulatedhoses:brass_funnel_attachment"
   ]
 }

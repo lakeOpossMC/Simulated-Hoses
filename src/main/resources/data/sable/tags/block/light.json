@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "simulatedhoses:fluid_quick_connect",
-    "simulatedhoses:pressure_nozzle"
+    "simulatedhoses:pressure_nozzle",
+    "simulatedhoses:andesite_funnel_attachment",
+    "simulatedhoses:brass_funnel_attachment"
   ]
 }

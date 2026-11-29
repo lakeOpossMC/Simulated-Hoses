@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:shulker_shell",
+    {
+      "id": "aeronautics:levitite_blend_bucket",
+      "required": false
+    },
+    {
+      "id": "aeronautics:levitite",
+      "required": false
+    },
+    {
+      "id": "aeronautics:pearlescent_levitite",
+      "required": false
+    },
+    {
+      "id": "aeronautics:end_stone_powder",
+      "required": false
+    }
+  ]
+}

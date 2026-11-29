@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ender_pearl",
+    "minecraft:chorus_fruit",
+    "minecraft:chorus_flower",
+    "minecraft:chorus_plant",
+    "minecraft:popped_chorus_fruit"
+  ]
+}

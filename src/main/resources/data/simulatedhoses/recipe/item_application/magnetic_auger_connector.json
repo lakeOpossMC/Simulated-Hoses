@@ -1,0 +1,10 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    { "item": "simulatedhoses:flexible_auger_connector" },
+    { "item": "simulated:redstone_magnet" }
+  ],
+  "results": [
+    { "id": "simulatedhoses:magnetic_auger_connector" }
+  ]
+}

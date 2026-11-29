@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:glow_ink_sac",
+    "minecraft:glowstone",
+    "minecraft:glowstone_dust",
+    "minecraft:glow_lichen",
+    "minecraft:shroomlight",
+    "minecraft:sea_lantern",
+    "minecraft:ochre_froglight",
+    "minecraft:verdant_froglight",
+    "minecraft:pearlescent_froglight",
+    "minecraft:glow_item_frame"
+  ]
+}

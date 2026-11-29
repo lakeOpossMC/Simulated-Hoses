@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:honey_block",
+    "minecraft:cobweb",
+    {
+      "id": "create:super_glue",
+      "required": false
+    },
+    {
+      "id": "simulated:honey_glue",
+      "required": false
+    }
+  ]
+}

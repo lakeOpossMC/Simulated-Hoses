@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:feather",
+    "#minecraft:wool",
+    "#minecraft:wool_carpets",
+    "minecraft:string",
+    "minecraft:paper"
+  ]
+}

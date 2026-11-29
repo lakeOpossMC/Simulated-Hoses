@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "simulatedhoses:hose_connector",
-    "simulatedhoses:magnetic_hose_connector"
+    "simulatedhoses:magnetic_hose_connector",
+    "simulatedhoses:flexible_auger_connector",
+    "simulatedhoses:magnetic_auger_connector"
   ]
 }

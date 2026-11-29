@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:arrows",
+    "minecraft:splash_potion",
+    "minecraft:lingering_potion",
+    "minecraft:fire_charge",
+    "minecraft:egg",
+    "minecraft:experience_bottle",
+    "minecraft:firework_rocket",
+    "minecraft:wind_charge",
+    "minecraft:trident"
+  ]
+}

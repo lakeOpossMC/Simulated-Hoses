@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:torch",
+    "minecraft:soul_torch",
+    "minecraft:magma_cream",
+    "minecraft:blaze_powder"
+  ]
+}
