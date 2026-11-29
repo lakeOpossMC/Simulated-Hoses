@@ -8,6 +8,12 @@
 		"simulatedhoses:pressure_nozzle",
 		"simulatedhoses:copper_fluid_backtank",
 		"simulatedhoses:netherite_fluid_backtank",
-		"simulatedhoses:netherite_dual_fluid_backtank"
+		"simulatedhoses:netherite_dual_fluid_backtank",
+        "simulatedhoses:flexible_auger_port",
+        "simulatedhoses:flexible_auger_rear_port",
+        "simulatedhoses:flexible_auger_connector",
+        "simulatedhoses:magnetic_auger_connector",
+        "simulatedhoses:andesite_funnel_attachment",
+        "simulatedhoses:brass_funnel_attachment"
 	]
 }
