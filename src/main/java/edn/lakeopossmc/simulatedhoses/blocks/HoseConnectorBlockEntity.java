@@ -218,9 +218,22 @@ public class HoseConnectorBlockEntity extends SmartBlockEntity implements RopeSt
         return null;
     }
 
-    // * Forget a quick connect that was broken or let go while this was unloaded
+    // * Whatever this is docked into
+    @Nullable
+    public ConnectorDock getDock() {
+        if (this.quickConnectPos == null || this.level == null || !this.level.isLoaded(this.quickConnectPos)) {
+            return null;
+        }
+        if (this.level.getBlockEntity(this.quickConnectPos) instanceof final ConnectorDock dock
+                && this.worldPosition.equals(dock.getCoupledConnectorPos())) {
+            return dock;
+        }
+        return null;
+    }
+
+    // * Forget a dock that was broken or let go while this was unloaded
     private void validateQuickConnect() {
-        if (this.quickConnectPos != null && this.level.isLoaded(this.quickConnectPos) && this.getQuickConnect() == null) {
+        if (this.quickConnectPos != null && this.level.isLoaded(this.quickConnectPos) && this.getDock() == null) {
             this.setQuickConnectPos(null);
         }
     }

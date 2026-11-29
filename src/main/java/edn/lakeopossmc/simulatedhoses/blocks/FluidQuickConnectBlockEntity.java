@@ -50,7 +50,7 @@ import java.util.WeakHashMap;
 // --- FLUID QUICK CONNECT BLOCK ENTITY --- //
 // * While extended, the nearest hose connector whose flange comes close locks on flush
 // * Retracting it, or pulling the connector off by hand, pops the connector off
-public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements HoseEndpoint, IHaveGoggleInformation {
+public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements HoseEndpoint, IHaveGoggleInformation, ConnectorDock {
 
     private static final double PORT_SURFACE = 9.0 / 16.0 - 0.5;
     private static final double CAPTURE_RANGE = 0.5;

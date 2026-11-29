@@ -11,7 +11,9 @@ import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.simulated_team.simulated.config.server.physics.SimPhysics;
 import dev.simulated_team.simulated.service.SimConfigService;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
-import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.ConnectorDock;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.FunnelAttachmentBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.PressureNozzleBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -202,22 +204,44 @@ public final class HoseGrabHandler {
         return null;
     }
 
-    // * Hose connectors and pressure nozzles can be carried by hand
+    // * Connectors and attachments can be carried by hand
     public static boolean isGrabbable(@Nullable final BlockEntity be) {
-        return be instanceof HoseConnectorBlockEntity || be instanceof PressureNozzleBlockEntity;
+        return be instanceof HoseConnectorBlockEntity || be instanceof FlexibleAugerConnectorBlockEntity || be instanceof PressureNozzleBlockEntity
+                || be instanceof FunnelAttachmentBlockEntity;
+    }
+
+    @Nullable
+    private static Direction flangeDirection(@Nullable final BlockEntity be) {
+        if (be instanceof final HoseConnectorBlockEntity connector) {
+            return connector.getFlangeDirection();
+        }
+        if (be instanceof final FlexibleAugerConnectorBlockEntity connector) {
+            return connector.getFlangeDirection();
+        }
+        if (be instanceof final FunnelAttachmentBlockEntity funnel) {
+            return funnel.getFacing();
+        }
+        return null;
     }
 
     private static void tickPullOff(final ServerPlayer player, final Grab grab) {
-        if (!(grab.level.getBlockEntity(grab.pos) instanceof final HoseConnectorBlockEntity connector)) {
+        final BlockEntity be = grab.level.getBlockEntity(grab.pos);
+        final ConnectorDock quickConnect;
+        final Vector3d flange;
+        if (be instanceof final HoseConnectorBlockEntity connector) {
+            quickConnect = connector.getDock();
+            flange = connector.worldFlangePosition();
+        } else if (be instanceof final FlexibleAugerConnectorBlockEntity connector) {
+            quickConnect = connector.getDock();
+            flange = connector.worldFlangePosition();
+        } else {
             return;
         }
-        final FluidQuickConnectBlockEntity quickConnect = connector.getQuickConnect();
         if (quickConnect == null) {
             grab.strain = 0;
             return;
         }
         final Vec3 goal = carryGoal(player, grab);
-        final Vector3d flange = connector.worldFlangePosition();
         if (flange.distance(goal.x, goal.y, goal.z) > PULL_OFF_DISTANCE) {
             if (++grab.strain >= QUICK_CONNECT_PULL_OFF_TICKS) {
                 grab.strain = 0;
@@ -270,9 +294,9 @@ public final class HoseGrabHandler {
             Quaterniond orientation = grab.orientation;
             if (grab.nozzleFacing != null && grab.nozzleAim != null) {
                 orientation = aimAlong(subLevel, grab.nozzleFacing, grab.nozzleAim.subtract(goal));
-            } else if (orientation == null && grab.level.getBlockEntity(grab.pos) instanceof final HoseConnectorBlockEntity connector) {
+            } else if (orientation == null && flangeDirection(grab.level.getBlockEntity(grab.pos)) != null) {
                 // * A carried connector holds its flange out ahead, until it's turned by hand
-                orientation = aimAlong(subLevel, connector.getFlangeDirection(), player.getLookAngle());
+                orientation = aimAlong(subLevel, flangeDirection(grab.level.getBlockEntity(grab.pos)), player.getLookAngle());
             }
             final boolean rotated = orientation != null;
             grab.constraint = physicsSystem.getPipeline().addConstraint(null, (PhysicsPipelineBody) subLevel,
