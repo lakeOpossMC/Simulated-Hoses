@@ -2,8 +2,8 @@
 	"parent": "block/block",
 	"render_type": "cutout_mipped",
 	"textures": {
-		"3": "simulatedhoses:block/brass_funnel_attachment_push",
-		"particle": "simulatedhoses:block/brass_funnel_attachment_push"
+		"3": "simulatedhoses:block/brass_funnel_attachment/brass_funnel_attachment_push",
+		"particle": "simulatedhoses:block/brass_funnel_attachment/brass_funnel_attachment_push"
 	},
 	"elements": [
 		{

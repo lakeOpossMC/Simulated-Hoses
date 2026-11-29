@@ -2,7 +2,7 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "minecraft:item/bucket",
-    "layer1": "simulatedhoses:item/dye_bucket_paint",
-    "layer2": "simulatedhoses:item/dye_bucket_gloss"
+    "layer1": "simulatedhoses:item/dye_bucket/dye_bucket_paint",
+    "layer2": "simulatedhoses:item/dye_bucket/dye_bucket_gloss"
   }
 }

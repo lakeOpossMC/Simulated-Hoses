@@ -2,8 +2,8 @@
 	"parent": "block/block",
 	"render_type": "cutout_mipped",
 	"textures": {
-		"3": "simulatedhoses:block/andesite_funnel_attachment_push",
-		"particle": "simulatedhoses:block/andesite_funnel_attachment_push"
+		"3": "simulatedhoses:block/andesite_funnel_attachment/andesite_funnel_attachment_push",
+		"particle": "simulatedhoses:block/andesite_funnel_attachment/andesite_funnel_attachment_push"
 	},
 	"elements": [
 		{

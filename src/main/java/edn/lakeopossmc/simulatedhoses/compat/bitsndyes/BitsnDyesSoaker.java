@@ -27,7 +27,7 @@ import java.util.WeakHashMap;
 
 // --- DYED SUPER SOAKER --- //
 public final class BitsnDyesSoaker {
-    private static final ResourceLocation TEXTURE = SimulatedHosesMod.asResource("item/super_soaker");
+    private static final ResourceLocation TEXTURE = SimulatedHosesMod.asResource("item/super_soaker/super_soaker");
     private static final Set<String> COLOURS = Set.of(
             "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue",
             "brown", "green", "red", "black", "amber", "aqua", "beige", "coral", "forest", "ginger", "indigo", "maroon", "mint",
@@ -38,7 +38,7 @@ public final class BitsnDyesSoaker {
     public static void init() {
         for (final DyeColor color : DyeColor.values()) {
             if (COLOURS.contains(color.getName())) {
-                SHIFTS.put(color, SpriteShifter.get(TEXTURE, SimulatedHosesMod.asResource("item/dyed/super_soaker_" + color.getName())));
+                SHIFTS.put(color, SpriteShifter.get(TEXTURE, SimulatedHosesMod.asResource("item/super_soaker/dyed/super_soaker_" + color.getName())));
             }
         }
     }

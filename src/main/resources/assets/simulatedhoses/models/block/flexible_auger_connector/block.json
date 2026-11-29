@@ -2,10 +2,10 @@
 	"parent": "block/block",
 	"render_type": "cutout_mipped",
 	"textures": {
-		"0": "simulatedhoses:block/flexible_auger_connector",
+		"0": "simulatedhoses:block/flexible_auger_connector/flexible_auger_connector",
 		"1": "create:block/axis_top",
 		"2": "create:block/axis",
-		"particle": "simulatedhoses:block/flexible_auger_connector"
+		"particle": "simulatedhoses:block/flexible_auger_connector/flexible_auger_connector"
 	},
 	"elements": [
 		{

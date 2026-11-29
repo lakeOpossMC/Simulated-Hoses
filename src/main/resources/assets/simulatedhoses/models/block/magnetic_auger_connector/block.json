@@ -2,8 +2,8 @@
 	"parent": "block/block",
 	"render_type": "cutout_mipped",
 	"textures": {
-		"0": "simulatedhoses:block/magnetic_auger_connector",
-		"particle": "simulatedhoses:block/magnetic_auger_connector"
+		"0": "simulatedhoses:block/magnetic_auger_connector/magnetic_auger_connector",
+		"particle": "simulatedhoses:block/magnetic_auger_connector/magnetic_auger_connector"
 	},
 	"elements": [
 		{

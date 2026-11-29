@@ -2,7 +2,7 @@
 	"parent": "simulatedhoses:item/super_soaker/item",
 	"texture_size": [32, 32],
 	"textures": {
-		"1": "simulatedhoses:item/super_soaker",
+		"1": "simulatedhoses:item/super_soaker/super_soaker",
 		"particle": "create:block/copper_casing"
 	},
 	"elements": [
