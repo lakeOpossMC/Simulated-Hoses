@@ -89,6 +89,12 @@ public class HoseConnectorBlock extends AbstractDirectionalAxisBlock implements 
 
     @Override
     public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean isMoving) {
+        if (ConnectorMagnetizing.isConverting()) {
+            if (state.hasBlockEntity() && !state.is(newState.getBlock())) {
+                level.removeBlockEntity(pos);
+            }
+            return;
+        }
         IBE.onRemove(state, level, pos, newState);
     }
 

@@ -54,6 +54,12 @@ public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock impleme
 
     @Override
     public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean movedByPiston) {
+        if (ConnectorMagnetizing.isConverting()) {
+            if (state.hasBlockEntity() && !state.is(newState.getBlock())) {
+                level.removeBlockEntity(pos);
+            }
+            return;
+        }
         if (!state.is(newState.getBlock()) && level instanceof final ServerLevel serverLevel) {
             FlexibleAugers.get(serverLevel).removeAt(serverLevel, pos);
         }
