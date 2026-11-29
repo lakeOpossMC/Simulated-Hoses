@@ -3,6 +3,7 @@ package edn.lakeopossmc.simulatedhoses;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodBucketItem;
+import edn.lakeopossmc.simulatedhoses.items.FlexibleAugerItem;
 import edn.lakeopossmc.simulatedhoses.items.HoseCouplerItem;
 import edn.lakeopossmc.simulatedhoses.items.SuperSoakerItem;
 import net.minecraft.world.item.BlockItem;
@@ -21,10 +22,21 @@ public final class HoseItems {
             () -> new HoseCouplerItem(new Item.Properties())
     );
 
+    public static final DeferredItem<FlexibleAugerItem> FLEXIBLE_AUGER = ITEMS.register(
+            "flexible_auger",
+            () -> new FlexibleAugerItem(new Item.Properties())
+    );
+
     public static final DeferredItem<BlockItem> HOSE_CONNECTOR = ITEMS.registerSimpleBlockItem("hose_connector", HoseBlocks.HOSE_CONNECTOR);
     public static final DeferredItem<BlockItem> MAGNETIC_HOSE_CONNECTOR = ITEMS.registerSimpleBlockItem("magnetic_hose_connector", HoseBlocks.MAGNETIC_HOSE_CONNECTOR);
     public static final DeferredItem<BlockItem> HOSE_WINCH = ITEMS.registerSimpleBlockItem("hose_winch", HoseBlocks.HOSE_WINCH);
     public static final DeferredItem<BlockItem> FLUID_QUICK_CONNECT = ITEMS.registerSimpleBlockItem("fluid_quick_connect", HoseBlocks.FLUID_QUICK_CONNECT);
+    public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_CONNECTOR = ITEMS.registerSimpleBlockItem("flexible_auger_connector", HoseBlocks.FLEXIBLE_AUGER_CONNECTOR);
+    public static final DeferredItem<BlockItem> MAGNETIC_AUGER_CONNECTOR = ITEMS.registerSimpleBlockItem("magnetic_auger_connector", HoseBlocks.MAGNETIC_AUGER_CONNECTOR);
+    public static final DeferredItem<BlockItem> ANDESITE_FUNNEL_ATTACHMENT = ITEMS.registerSimpleBlockItem("andesite_funnel_attachment", HoseBlocks.ANDESITE_FUNNEL_ATTACHMENT);
+    public static final DeferredItem<BlockItem> BRASS_FUNNEL_ATTACHMENT = ITEMS.registerSimpleBlockItem("brass_funnel_attachment", HoseBlocks.BRASS_FUNNEL_ATTACHMENT);
+    public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_PORT = ITEMS.registerSimpleBlockItem("flexible_auger_port", HoseBlocks.FLEXIBLE_AUGER_PORT);
+    public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_REAR_PORT = ITEMS.registerSimpleBlockItem("flexible_auger_rear_port", HoseBlocks.FLEXIBLE_AUGER_REAR_PORT);
     public static final DeferredItem<BlockItem> PRESSURE_NOZZLE = ITEMS.registerSimpleBlockItem("pressure_nozzle", HoseBlocks.PRESSURE_NOZZLE);
 
     public static final DeferredItem<SuperSoakerItem> SUPER_SOAKER = ITEMS.register(

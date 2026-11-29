@@ -1,7 +1,10 @@
 package edn.lakeopossmc.simulatedhoses;
 
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
+import edn.lakeopossmc.simulatedhoses.blocks.ConnectorDocking;
 import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticHoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
@@ -24,6 +27,12 @@ public final class HoseCommonEvents {
                 (be, side) -> side == null || side == be.getPortDirection() ? be.getPortHandler() : null);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, HoseBlockEntities.FLUID_QUICK_CONNECT.get(),
                 (be, side) -> side == null || side == be.getPortDirection() ? be.getPortHandler() : null);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HoseBlockEntities.FLEXIBLE_AUGER_PORT.get(),
+                (be, side) -> be.getSideHandler(side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HoseBlockEntities.FLEXIBLE_AUGER_REAR_PORT.get(),
+                (be, side) -> be.getSideHandler(side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HoseBlockEntities.FUNNEL_ATTACHMENT.get(),
+                (be, side) -> be.getHandler(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, HoseBlockEntities.PRESSURE_NOZZLE.get(),
                 (be, side) -> be.getIntake(side));
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack),
@@ -40,14 +49,19 @@ public final class HoseCommonEvents {
     public static void onLevelTick(final LevelTickEvent.Post event) {
         if (event.getLevel() instanceof final ServerLevel level) {
             MagneticHoseConnectorBlockEntity.MAGNETS.tick(level);
+            MagneticAugerConnectorBlockEntity.MAGNETS.tick(level);
         }
     }
 
-    // * Magnet forces are applied every physics substep
+    // * Magnet forces and flexible auger damping are applied every physics substep
     public static void onPhysicsTick(final SubLevelPhysicsSystem physicsSystem, final double timeStep) {
         MagneticHoseConnectorBlockEntity.MAGNETS.physicsTick(timeStep, physicsSystem.getLevel());
+        MagneticAugerConnectorBlockEntity.MAGNETS.physicsTick(timeStep, physicsSystem.getLevel());
+        MagneticAugerConnectorBlockEntity.physicsTick(physicsSystem);
         HoseGrabHandler.physicsTick(physicsSystem);
         FluidQuickConnectBlockEntity.physicsTick(physicsSystem);
+        ConnectorDocking.physicsTick(physicsSystem);
+        FlexibleAugers.onPhysicsTick(physicsSystem, timeStep);
     }
 
     private HoseCommonEvents() {

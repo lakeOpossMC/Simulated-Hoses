@@ -22,6 +22,13 @@ public final class HoseSimulatedTab {
         addItem(HoseItems.NETHERITE_FLUID_BACKTANK.get());
         addItem(HoseItems.NETHERITE_DUAL_FLUID_BACKTANK.get());
         addItem(HoseItems.HOSE_COUPLER.get());
+        addItem(HoseItems.FLEXIBLE_AUGER_CONNECTOR.get());
+        addItem(HoseItems.MAGNETIC_AUGER_CONNECTOR.get());
+        addItem(HoseItems.FLEXIBLE_AUGER_PORT.get());
+        addItem(HoseItems.FLEXIBLE_AUGER_REAR_PORT.get());
+        addItem(HoseItems.ANDESITE_FUNNEL_ATTACHMENT.get());
+        addItem(HoseItems.BRASS_FUNNEL_ATTACHMENT.get());
+        addItem(HoseItems.FLEXIBLE_AUGER.get());
         addItem(HoseItems.PLANT_FOOD_BUCKET.get());
         for (final DyeFluids.Dye dye : DyeFluids.all()) {
             addItem(dye.bucket().get());

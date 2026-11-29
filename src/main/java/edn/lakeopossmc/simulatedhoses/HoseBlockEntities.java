@@ -1,6 +1,10 @@
 package edn.lakeopossmc.simulatedhoses;
 
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerPortBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.FunnelAttachmentBlockEntity;
+import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseWinchBlockEntity;
@@ -46,6 +50,41 @@ public final class HoseBlockEntities {
                     () -> BlockEntityType.Builder.of(
                             (pos, state) -> new FluidQuickConnectBlockEntity(HoseBlockEntities.FLUID_QUICK_CONNECT.get(), pos, state),
                             HoseBlocks.FLUID_QUICK_CONNECT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlexibleAugerConnectorBlockEntity>> FLEXIBLE_AUGER_CONNECTOR =
+            BLOCK_ENTITY_TYPES.register(
+                    "flexible_auger_connector",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new FlexibleAugerConnectorBlockEntity(HoseBlockEntities.FLEXIBLE_AUGER_CONNECTOR.get(), pos, state),
+                            HoseBlocks.FLEXIBLE_AUGER_CONNECTOR.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MagneticAugerConnectorBlockEntity>> MAGNETIC_AUGER_CONNECTOR =
+            BLOCK_ENTITY_TYPES.register(
+                    "magnetic_auger_connector",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new MagneticAugerConnectorBlockEntity(HoseBlockEntities.MAGNETIC_AUGER_CONNECTOR.get(), pos, state),
+                            HoseBlocks.MAGNETIC_AUGER_CONNECTOR.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FunnelAttachmentBlockEntity>> FUNNEL_ATTACHMENT =
+            BLOCK_ENTITY_TYPES.register(
+                    "funnel_attachment",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new FunnelAttachmentBlockEntity(HoseBlockEntities.FUNNEL_ATTACHMENT.get(), pos, state),
+                            HoseBlocks.ANDESITE_FUNNEL_ATTACHMENT.get(), HoseBlocks.BRASS_FUNNEL_ATTACHMENT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlexibleAugerPortBlockEntity>> FLEXIBLE_AUGER_PORT =
+            BLOCK_ENTITY_TYPES.register(
+                    "flexible_auger_port",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new FlexibleAugerPortBlockEntity(HoseBlockEntities.FLEXIBLE_AUGER_PORT.get(), pos, state),
+                            HoseBlocks.FLEXIBLE_AUGER_PORT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlexibleAugerPortBlockEntity>> FLEXIBLE_AUGER_REAR_PORT =
+            BLOCK_ENTITY_TYPES.register(
+                    "flexible_auger_rear_port",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new FlexibleAugerPortBlockEntity(HoseBlockEntities.FLEXIBLE_AUGER_REAR_PORT.get(), pos, state),
+                            HoseBlocks.FLEXIBLE_AUGER_REAR_PORT.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PressureNozzleBlockEntity>> PRESSURE_NOZZLE =
             BLOCK_ENTITY_TYPES.register(

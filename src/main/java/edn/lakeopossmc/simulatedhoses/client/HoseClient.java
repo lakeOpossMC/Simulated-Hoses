@@ -2,6 +2,8 @@ package edn.lakeopossmc.simulatedhoses.client;
 
 import dev.simulated_team.simulated.index.SimClickInteractions;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
+import edn.lakeopossmc.simulatedhoses.HoseEntityTypes;
+import edn.lakeopossmc.simulatedhoses.HoseMenuTypes;
 import edn.lakeopossmc.simulatedhoses.HoseParticles;
 import edn.lakeopossmc.simulatedhoses.backtank.StowedSoakers;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodCoating;
@@ -14,6 +16,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -35,6 +38,7 @@ public final class HoseClient {
         HosePartialModels.init();
         DyeFluidsClient.init(modEventBus);
         modEventBus.addListener(HoseClient::registerRenderers);
+        modEventBus.addListener((RegisterMenuScreensEvent event) -> event.register(HoseMenuTypes.LINK_FREQUENCY.get(), LinkFrequencyScreen::new));
         // * The sprites registered here only serve /particle
         modEventBus.addListener((RegisterParticleProvidersEvent event) -> {
             event.registerSpriteSet(HoseParticles.FLUID_SPRAY.get(), FluidSprayParticle::provider);
@@ -69,6 +73,8 @@ public final class HoseClient {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> SuperSoakerClient.tick());
         SuperSoakerClient.RENDER_HANDLER.registerListeners(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(PlantFoodLateBuffers::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(FlexibleAugerRenderer::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(FlexibleAugerRenderer::tick);
         NeoForge.EVENT_BUS.addListener(BacktankHoseRenderer::onFrame);
         NeoForge.EVENT_BUS.addListener(SuperSoakerClient::onRenderStage);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
@@ -77,8 +83,10 @@ public final class HoseClient {
             SuperSoakerClient.clientReset();
             BacktankHoseRenderer.clientReset();
             StowedSoakers.clientReset();
+            FlexibleAugerRenderer.clientReset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
+        FlexibleAugerClientHandler.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(BacktankFeedClient::onScroll);
         NeoForge.EVENT_BUS.addListener((RenderHandEvent event) -> NozzleArmRenderer.render(event, grab != null && grab.isCarryingNozzle(),
                 grab != null ? grab.getNozzleHeldTicks(event.getPartialTick()) : 0.0F));
@@ -93,10 +101,16 @@ public final class HoseClient {
     }
 
     private static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(HoseEntityTypes.TOSSED_ITEM.get(), TossedItemRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.HOSE_CONNECTOR.get(), HoseConnectorRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.MAGNETIC_HOSE_CONNECTOR.get(), HoseConnectorRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.HOSE_WINCH.get(), HoseWinchRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.FLUID_QUICK_CONNECT.get(), FluidQuickConnectRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.FLEXIBLE_AUGER_PORT.get(), FlexibleAugerPortRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.FLEXIBLE_AUGER_REAR_PORT.get(), FlexibleAugerPortRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.FLEXIBLE_AUGER_CONNECTOR.get(), FlexibleAugerConnectorRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.MAGNETIC_AUGER_CONNECTOR.get(), FlexibleAugerConnectorRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.FUNNEL_ATTACHMENT.get(), FunnelAttachmentRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.PRESSURE_NOZZLE.get(), PressureNozzleRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.FLUID_BACKTANK.get(), backtankRenderer());
     }

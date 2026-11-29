@@ -2,6 +2,11 @@ package edn.lakeopossmc.simulatedhoses;
 
 import com.simibubi.create.AllBlocks;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankBlock;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlock;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerPortBlock;
+import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerRearPortBlock;
+import edn.lakeopossmc.simulatedhoses.blocks.FunnelAttachmentBlock;
+import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlock;
 import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlock;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseConnectorBlock;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseWinchBlock;
@@ -45,6 +50,57 @@ public final class HoseBlocks {
             () -> new FluidQuickConnectBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_ORANGE)
                     .sound(SoundType.COPPER)
+                    .strength(2.0F, 6.0F)
+                    .noOcclusion()
+                    .forceSolidOn())
+    );
+
+    public static final DeferredBlock<FlexibleAugerConnectorBlock> FLEXIBLE_AUGER_CONNECTOR = BLOCKS.register(
+            "flexible_auger_connector",
+            () -> new FlexibleAugerConnectorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(2.0F, 6.0F)
+                    .noOcclusion()
+                    .forceSolidOn())
+    );
+
+    public static final DeferredBlock<MagneticAugerConnectorBlock> MAGNETIC_AUGER_CONNECTOR = BLOCKS.register(
+            "magnetic_auger_connector",
+            () -> new MagneticAugerConnectorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(2.0F, 6.0F)
+                    .noOcclusion()
+                    .forceSolidOn())
+    );
+
+    public static final DeferredBlock<FunnelAttachmentBlock> ANDESITE_FUNNEL_ATTACHMENT = BLOCKS.register(
+            "andesite_funnel_attachment",
+            () -> new FunnelAttachmentBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ANDESITE).strength(1.25F).noOcclusion(), false)
+    );
+
+    public static final DeferredBlock<FunnelAttachmentBlock> BRASS_FUNNEL_ATTACHMENT = BLOCKS.register(
+            "brass_funnel_attachment",
+            () -> new FunnelAttachmentBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ANDESITE).strength(1.25F).noOcclusion(), true)
+    );
+
+    public static final DeferredBlock<FlexibleAugerPortBlock> FLEXIBLE_AUGER_PORT = BLOCKS.register(
+            "flexible_auger_port",
+            () -> new FlexibleAugerPortBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(2.0F, 6.0F)
+                    .noOcclusion()
+                    .forceSolidOn())
+    );
+
+    // * Made by putting a flexible auger port in a crafting grid
+    public static final DeferredBlock<FlexibleAugerRearPortBlock> FLEXIBLE_AUGER_REAR_PORT = BLOCKS.register(
+            "flexible_auger_rear_port",
+            () -> new FlexibleAugerRearPortBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .sound(SoundType.NETHERITE_BLOCK)
                     .strength(2.0F, 6.0F)
                     .noOcclusion()
                     .forceSolidOn())
