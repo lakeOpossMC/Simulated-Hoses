@@ -39,7 +39,7 @@ public final class HoseStrandRenderer {
     }
 
     // * Outline size used when hovering a hose to ride or cut it
-    private static final float OUTLINE_RADIUS = 2.25f / 16.0f;
+    private static final float OUTLINE_RADIUS = 3.0f / 16.0f;
 
     public static void render(final SmartBlockEntity be, final RopeStrandHolderBehavior holder, final float partialTick, final PoseStack ps, final MultiBufferSource buffer) {
         render(be, holder, partialTick, ps, buffer, HosePartialModels.HOSE, HosePartialModels.HOSE_KNOT);
