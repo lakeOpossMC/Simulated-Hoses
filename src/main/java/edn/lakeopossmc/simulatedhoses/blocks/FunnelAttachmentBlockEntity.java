@@ -1,6 +1,8 @@
 package edn.lakeopossmc.simulatedhoses.blocks;
 
 import com.simibubi.create.AllSoundEvents;
+import com.simibubi.create.content.logistics.box.PackageEntity;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -11,6 +13,7 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import edn.lakeopossmc.simulatedhoses.HoseSoundEvents;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.auger.FlingHits;
+import edn.lakeopossmc.simulatedhoses.auger.FlungPackages;
 import edn.lakeopossmc.simulatedhoses.auger.TossedItemEntity;
 import edn.lakeopossmc.simulatedhoses.client.FunnelAirSound;
 import edn.lakeopossmc.simulatedhoses.client.FunnelClogSound;
@@ -88,6 +91,10 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
     private final List<Float> caughtAngles = new ArrayList<>();
     private static final int MAX_CAUGHT = 1;
     private static final int STUCK_GULP_INTERVAL = 16;
+    private static final int PACKAGE_STUCK_TICKS = 12;
+    private static final String PULL_TICKS = SimulatedHosesMod.MOD_ID + ":pull_ticks";
+    private static final int PACKAGE_TAKEOVER_TICKS = 5;
+    private static final double PACKAGE_LIFT = 0.08;
     private int stuckGulpCooldown;
     private final LinkFrequency frequency = new LinkFrequency(this);
     private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/link_frequency_gui.png");
@@ -327,6 +334,8 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
             }
         }
 
+        this.suckPackages(level, area, mouth, facing, reach, speed);
+
         for (final Projectile projectile : level.getEntitiesOfClass(Projectile.class, area)) {
             if (!projectile.isAlive() || !projectile.getPersistentData().contains(FIRED_ITEM)
                     || !inCone(projectile.position(), mouth, facing, reach)) {
@@ -342,6 +351,46 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
             item.setDefaultPickUpDelay();
             level.addFreshEntity(item);
         }
+    }
+
+    private void suckPackages(final ServerLevel level, final AABB area, final Vec3 mouth, final Vec3 facing, final double reach, final double speed) {
+        for (final PackageEntity box : level.getEntitiesOfClass(PackageEntity.class, area)) {
+            final Vec3 centre = box.getBoundingBox().getCenter();
+            if (!box.isAlive() || box.getBox().isEmpty() || !this.passes(box.getBox()) || !inCone(centre, mouth, facing, reach)) {
+                continue;
+            }
+            final Vec3 toMouth = mouth.subtract(centre);
+            if (toMouth.length() < SWALLOW_DISTANCE + box.getBbWidth() * 0.5) {
+                if (!this.caught.isEmpty()) {
+                    box.setDeltaMovement(new Vec3(0.0, PACKAGE_LIFT, 0.0));
+                    box.hurtMarked = true;
+                    continue;
+                }
+                this.caught.add(box.getBox().copy());
+                this.caughtAngles.add(level.random.nextFloat() * 360.0F);
+                this.stuckGulpCooldown = PACKAGE_STUCK_TICKS;
+                AllSoundEvents.FUNNEL_FLAP.play(level, null, mouth, 6.0F, 0.8F);
+                box.discard();
+                this.sendData();
+                continue;
+            }
+            final float takeover = packageTakeover(box);
+            final Vec3 pull = toMouth.normalize().scale(MAX_PULL * Math.max(speed, 0.15)).add(0.0, PACKAGE_LIFT, 0.0);
+            box.setDeltaMovement(takeover < 1.0F ? box.getDeltaMovement().scale(INTERCEPT_DRAG * (1.0F - takeover)).add(pull.scale(takeover))
+                    : box.getDeltaMovement().scale(0.5).add(pull));
+            box.hurtMarked = true;
+        }
+    }
+
+    private static float packageTakeover(final PackageEntity box) {
+        if (box.onGround()) {
+            return 1.0F;
+        }
+        final CompoundTag data = box.getPersistentData();
+        final int ticks = Math.min(PACKAGE_TAKEOVER_TICKS, data.getInt(PULL_TICKS) + 1);
+        data.putInt(PULL_TICKS, ticks);
+        final float t = (float) ticks / PACKAGE_TAKEOVER_TICKS;
+        return t * t * (3.0F - 2.0F * t);
     }
 
     //#region // --- STUCK IN THE MOUTH --- //
@@ -514,7 +563,11 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
         final Vec3 start = this.worldMouth().add(facing.scale(0.25));
         final Vec3 motion = direction.scale(MAX_FLING_SPEED * Math.sqrt(speed));
         final float share = FlingHits.speedShare((float) (speed * MAX_RPM));
-        if (share > 0.0F && thrown.is(FlingHits.DISPENSER_FIRED) && thrown.getItem() instanceof final ProjectileItem projectileItem) {
+        if (PackageItem.isPackage(thrown)) {
+            for (int i = 0; i < thrown.getCount(); i++) {
+                FlungPackages.launch(level, start, motion, thrown.copyWithCount(1));
+            }
+        } else if (share > 0.0F && thrown.is(FlingHits.DISPENSER_FIRED) && thrown.getItem() instanceof final ProjectileItem projectileItem) {
             this.shoot(level, projectileItem, thrown, start, direction, speed);
         } else {
             final TossedItemEntity item = new TossedItemEntity(level, start.x, start.y, start.z, thrown);
