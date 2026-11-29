@@ -1,0 +1,26 @@
+{
+  "funnel_gulp": {
+    "subtitle": "subtitles.simulatedhoses.funnel_gulp",
+    "sounds": [
+      "simulatedhoses:funnel_gulp",
+      "simulatedhoses:funnel_gulp_2",
+      "simulatedhoses:funnel_gulp_3",
+      "simulatedhoses:funnel_gulp_4"
+    ]
+  },
+  "funnel_gulp_muffled": {
+    "subtitle": "subtitles.simulatedhoses.funnel_gulp",
+    "sounds": [
+      "simulatedhoses:funnel_gulp_muffled_1",
+      "simulatedhoses:funnel_gulp_muffled_2",
+      "simulatedhoses:funnel_gulp_muffled_3",
+      "simulatedhoses:funnel_gulp_muffled_4"
+    ]
+  },
+  "funnel_clog": {
+    "subtitle": "subtitles.simulatedhoses.funnel_clog",
+    "sounds": [
+      "simulatedhoses:funnel_clog"
+    ]
+  }
+}

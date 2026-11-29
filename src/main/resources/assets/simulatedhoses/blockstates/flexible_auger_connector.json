@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block"
+    },
+    "facing=down": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block",
+      "x": 90,
+      "y": 270
+    },
+    "facing=east": {
+      "model": "simulatedhoses:block/flexible_auger_connector/block",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

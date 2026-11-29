@@ -1,0 +1,212 @@
+{
+  "variants": {
+    "facing=up,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block"
+    },
+    "facing=up,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled"
+    },
+    "facing=up,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push"
+    },
+    "facing=up,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled"
+    },
+    "facing=up,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered"
+    },
+    "facing=up,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled"
+    },
+    "facing=up,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push"
+    },
+    "facing=up,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled"
+    },
+    "facing=down,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block",
+      "x": 180
+    },
+    "facing=down,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled",
+      "x": 180
+    },
+    "facing=down,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push",
+      "x": 180
+    },
+    "facing=down,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled",
+      "x": 180
+    },
+    "facing=down,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered",
+      "x": 180
+    },
+    "facing=down,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled",
+      "x": 180
+    },
+    "facing=down,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push",
+      "x": 180
+    },
+    "facing=down,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled",
+      "x": 180
+    },
+    "facing=north,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block",
+      "x": 90
+    },
+    "facing=north,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled",
+      "x": 90
+    },
+    "facing=north,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push",
+      "x": 90
+    },
+    "facing=north,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled",
+      "x": 90
+    },
+    "facing=north,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered",
+      "x": 90
+    },
+    "facing=north,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled",
+      "x": 90
+    },
+    "facing=north,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push",
+      "x": 90
+    },
+    "facing=north,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled",
+      "x": 90
+    },
+    "facing=south,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled",
+      "x": 90,
+      "y": 270
+    },
+    "facing=east,powered=false,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=false,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_rolled",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=false,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=false,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_push_rolled",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=true,pushing=false,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=true,pushing=false,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_rolled",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=true,pushing=true,rolled=false": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,powered=true,pushing=true,rolled=true": {
+      "model": "simulatedhoses:block/brass_funnel_attachment/block_powered_push_rolled",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

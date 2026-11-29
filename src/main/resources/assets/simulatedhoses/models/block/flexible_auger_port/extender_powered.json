@@ -1,0 +1,207 @@
+{
+	"parent": "block/block",
+	"render_type": "cutout_mipped",
+	"textures": {
+		"0": "simulatedhoses:block/flexible_auger_port_powered",
+		"1": "create:block/axis_top",
+		"2": "create:block/axis",
+		"particle": "simulatedhoses:block/flexible_auger_port_powered"
+	},
+	"elements": [
+		{
+			"from": [
+				2,
+				12,
+				2
+			],
+			"to": [
+				14,
+				15,
+				14
+			],
+			"rotation": {
+				"angle": 0,
+				"axis": "y",
+				"origin": [
+					1,
+					12,
+					1
+				]
+			},
+			"faces": {
+				"north": {
+					"uv": [
+						4.75,
+						10,
+						7.75,
+						10.75
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						4.75,
+						10,
+						7.75,
+						10.75
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						4.75,
+						10,
+						7.75,
+						10.75
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						4.75,
+						10,
+						7.75,
+						10.75
+					],
+					"texture": "#0"
+				},
+				"up": {
+					"uv": [
+						4.75,
+						6.25,
+						7.75,
+						9.25
+					],
+					"texture": "#0"
+				}
+			}
+		},
+		{
+			"from": [
+				2,
+				10,
+				2
+			],
+			"to": [
+				14,
+				12,
+				14
+			],
+			"rotation": {
+				"angle": 0,
+				"axis": "y",
+				"origin": [
+					1,
+					9,
+					1
+				]
+			},
+			"faces": {
+				"north": {
+					"uv": [
+						8.5,
+						6.25,
+						11.5,
+						6.5
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						8.5,
+						6.25,
+						11.5,
+						6.5
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						8.5,
+						6.25,
+						11.5,
+						6.5
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						8.5,
+						6.25,
+						11.5,
+						6.5
+					],
+					"texture": "#0"
+				}
+			}
+		},
+		{
+			"from": [
+				2.5,
+				15,
+				2.5
+			],
+			"to": [
+				13.5,
+				16,
+				13.5
+			],
+			"rotation": {
+				"angle": 0,
+				"axis": "y",
+				"origin": [
+					1.5,
+					15,
+					1.5
+				]
+			},
+			"faces": {
+				"north": {
+					"uv": [
+						4.75,
+						11,
+						7.5,
+						11.25
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						4.75,
+						11,
+						7.5,
+						11.25
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						4.75,
+						11,
+						7.5,
+						11.25
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						4.75,
+						11,
+						7.5,
+						11.25
+					],
+					"texture": "#0"
+				},
+				"up": {
+					"uv": [
+						4.75,
+						11,
+						7.5,
+						13.75
+					],
+					"texture": "#0"
+				}
+			}
+		}
+	]
+}

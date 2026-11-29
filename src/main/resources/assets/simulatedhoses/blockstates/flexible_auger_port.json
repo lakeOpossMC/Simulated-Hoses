@@ -1,0 +1,112 @@
+{
+  "variants": {
+    "axis_along_first=false,facing=up,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block"
+    },
+    "axis_along_first=false,facing=up,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered"
+    },
+    "axis_along_first=true,facing=up,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "y": 90
+    },
+    "axis_along_first=true,facing=up,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "y": 90
+    },
+    "axis_along_first=false,facing=down,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 180
+    },
+    "axis_along_first=false,facing=down,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 180
+    },
+    "axis_along_first=true,facing=down,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 180,
+      "y": 90
+    },
+    "axis_along_first=true,facing=down,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 180,
+      "y": 90
+    },
+    "axis_along_first=false,facing=north,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 90
+    },
+    "axis_along_first=false,facing=north,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 90
+    },
+    "axis_along_first=true,facing=north,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned",
+      "x": 90
+    },
+    "axis_along_first=true,facing=north,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned_powered",
+      "x": 90
+    },
+    "axis_along_first=false,facing=south,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 90,
+      "y": 180
+    },
+    "axis_along_first=false,facing=south,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 90,
+      "y": 180
+    },
+    "axis_along_first=true,facing=south,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned",
+      "x": 90,
+      "y": 180
+    },
+    "axis_along_first=true,facing=south,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned_powered",
+      "x": 90,
+      "y": 180
+    },
+    "axis_along_first=false,facing=east,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned",
+      "x": 90,
+      "y": 90
+    },
+    "axis_along_first=false,facing=east,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned_powered",
+      "x": 90,
+      "y": 90
+    },
+    "axis_along_first=true,facing=east,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 90,
+      "y": 90
+    },
+    "axis_along_first=true,facing=east,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 90,
+      "y": 90
+    },
+    "axis_along_first=false,facing=west,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned",
+      "x": 90,
+      "y": 270
+    },
+    "axis_along_first=false,facing=west,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_turned_powered",
+      "x": 90,
+      "y": 270
+    },
+    "axis_along_first=true,facing=west,powered=false": {
+      "model": "simulatedhoses:block/flexible_auger_port/block",
+      "x": 90,
+      "y": 270
+    },
+    "axis_along_first=true,facing=west,powered=true": {
+      "model": "simulatedhoses:block/flexible_auger_port/block_powered",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

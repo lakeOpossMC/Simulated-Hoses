@@ -15,6 +15,10 @@
     {
       "type": "single",
       "resource": "simulatedhoses:fluid/dye_flow"
+    },
+    {
+      "type": "single",
+      "resource": "simulatedhoses:block/flexible_auger/knot"
     }
   ]
 }
