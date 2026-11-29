@@ -36,7 +36,8 @@ public final class HoseCouplerClientHandler {
 
         for (final InteractionHand hand : InteractionHand.values()) {
             final ItemStack held = player.getItemInHand(hand);
-            if (!held.is(HoseItems.HOSE_COUPLER.get())) {
+            final boolean hose = held.is(HoseItems.HOSE_COUPLER.get());
+            if (!hose && !held.is(HoseItems.FLEXIBLE_AUGER.get())) {
                 continue;
             }
             final BlockPos first = held.get(HoseDataComponents.HOSE_FIRST_CONNECTION);
@@ -46,8 +47,10 @@ public final class HoseCouplerClientHandler {
             if (!(mc.hitResult instanceof final BlockHitResult hit)) {
                 return;
             }
-            preview(level, first, hit, HoseHolderBehavior.maxHoseLength(),
-                    pos -> HoseCouplerItem.isValidHoseAttachment(level, pos) && HoseCouplerItem.canConnect(level, first, pos));
+            final Predicate<BlockPos> canConnect = hose
+                    ? pos -> HoseCouplerItem.isValidHoseAttachment(level, pos) && HoseCouplerItem.canConnect(level, first, pos)
+                    : pos -> FlexibleAugerClientHandler.canConnect(level, first, pos);
+            preview(level, first, hit, HoseHolderBehavior.maxHoseLength(), canConnect);
             return;
         }
     }
