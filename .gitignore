@@ -39,3 +39,6 @@ run/
 repo/
 !**/src/**/repo/
 /.idea/
+
+### Shelved work, kept locally only ###
+shelved/
