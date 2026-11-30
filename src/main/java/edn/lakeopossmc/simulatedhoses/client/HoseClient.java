@@ -88,6 +88,7 @@ public final class HoseClient {
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
         FlexibleAugerClientHandler.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(BacktankFeedClient::onScroll);
+        NeoForge.EVENT_BUS.addListener(BacktankFeedClient::onScreenScroll);
         NeoForge.EVENT_BUS.addListener((RenderHandEvent event) -> NozzleArmRenderer.render(event, grab != null && grab.isCarryingNozzle(),
                 grab != null ? grab.getNozzleHeldTicks(event.getPartialTick()) : 0.0F));
     }
