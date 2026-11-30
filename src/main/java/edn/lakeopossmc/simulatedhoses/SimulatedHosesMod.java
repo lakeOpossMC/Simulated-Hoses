@@ -34,6 +34,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -50,6 +51,7 @@ public class SimulatedHosesMod {
 
     //#region // --- CONSTRUCTOR SETUP --- //
     public SimulatedHosesMod(final IEventBus modEventBus, final ModContainer modContainer, final Dist dist) {
+        modContainer.registerConfig(ModConfig.Type.COMMON, HoseConfig.SPEC);
         HoseBlocks.register(modEventBus);
         HoseBlockEntities.register(modEventBus);
         HoseItems.register(modEventBus);

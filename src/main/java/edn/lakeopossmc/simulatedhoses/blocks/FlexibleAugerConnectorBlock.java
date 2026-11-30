@@ -2,6 +2,7 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
+import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
@@ -9,6 +10,8 @@ import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -22,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 // --- FLEXIBLE AUGER CONNECTOR --- //
-public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock implements IBE<FlexibleAugerConnectorBlockEntity>, BlockSubLevelCollisionShape {
+public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock implements IBE<FlexibleAugerConnectorBlockEntity>, BlockSubLevelCollisionShape, BlockSubLevelAssemblyListener {
 
     private static final VoxelShaper SHAPE = VoxelShaper.forDirectional(Shapes.or(
             Block.box(3, 0, 3, 13, 2, 13),
@@ -40,6 +43,18 @@ public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock impleme
     @Override
     public @Nullable BlockState getStateForPlacement(final BlockPlaceContext context) {
         return this.defaultBlockState().setValue(FACING, context.getClickedFace());
+    }
+
+    @Override
+    public void setPlacedBy(final Level level, final BlockPos pos, final BlockState state, @Nullable final LivingEntity placer, final ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level instanceof final ServerLevel serverLevel) {
+            if (level.getBlockEntity(pos) instanceof final FlexibleAugerConnectorBlockEntity connector
+                    && level.getBlockEntity(pos.relative(connector.getFlangeDirection())) instanceof final FlexibleAugerPortBlockEntity port) {
+                port.getDocking().offer(connector);
+            }
+            ConnectorSelfAssembly.queue(serverLevel, pos);
+        }
     }
 
     @Override
@@ -64,6 +79,15 @@ public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock impleme
             FlexibleAugers.get(serverLevel).removeAt(serverLevel, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState, final BlockPos oldPos, final BlockPos newPos) {
+        FlexibleAugers.get(originLevel).relocate(oldPos, newPos);
+        if (resultingLevel.getBlockEntity(newPos) instanceof final FlexibleAugerConnectorBlockEntity connector && connector.getDockPos() != null
+                && resultingLevel.getBlockEntity(connector.getDockPos()) instanceof final FlexibleAugerPortBlockEntity port) {
+            port.getDocking().remapCoupled(oldPos, newPos);
+        }
     }
 
     @Override

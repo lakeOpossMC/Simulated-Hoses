@@ -3,12 +3,14 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.foundation.block.IBE;
+import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -32,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 
 // --- FLUID QUICK CONNECT --- //
 // * A port any hose connector flange locks onto
-public class FluidQuickConnectBlock extends DirectionalBlock implements IBE<FluidQuickConnectBlockEntity>, IWrenchable {
+public class FluidQuickConnectBlock extends DirectionalBlock implements IBE<FluidQuickConnectBlockEntity>, IWrenchable, BlockSubLevelAssemblyListener {
     public static final MapCodec<FluidQuickConnectBlock> CODEC = simpleCodec(FluidQuickConnectBlock::new);
 
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
@@ -132,6 +134,13 @@ public class FluidQuickConnectBlock extends DirectionalBlock implements IBE<Flui
     @Override
     protected void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean isMoving) {
         IBE.onRemove(state, level, pos, newState);
+    }
+
+    @Override
+    public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState, final BlockPos oldPos, final BlockPos newPos) {
+        if (resultingLevel.getBlockEntity(newPos) instanceof final FluidQuickConnectBlockEntity quickConnect) {
+            quickConnect.getPairing().remap(oldPos, newPos);
+        }
     }
 
     @Override

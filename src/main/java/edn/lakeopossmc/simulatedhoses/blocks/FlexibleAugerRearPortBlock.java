@@ -2,9 +2,11 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
+import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -23,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 // --- REAR-POWERED FLEXIBLE AUGER PORT --- //
-public class FlexibleAugerRearPortBlock extends DirectionalKineticBlock implements IBE<FlexibleAugerPortBlockEntity> {
+public class FlexibleAugerRearPortBlock extends DirectionalKineticBlock implements IBE<FlexibleAugerPortBlockEntity>, BlockSubLevelAssemblyListener {
     private static final VoxelShaper SHAPE = VoxelShaper.forDirectional(Shapes.or(
             Block.box(0, 0, 0, 16, 8, 16),
             Block.box(1, 8, 1, 15, 12, 15),
@@ -104,5 +106,10 @@ public class FlexibleAugerRearPortBlock extends DirectionalKineticBlock implemen
     @Override
     public BlockEntityType<? extends FlexibleAugerPortBlockEntity> getBlockEntityType() {
         return HoseBlockEntities.FLEXIBLE_AUGER_REAR_PORT.get();
+    }
+
+    @Override
+    public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState, final BlockPos oldPos, final BlockPos newPos) {
+        FlexibleAugerPortBlock.portMoved(resultingLevel, oldPos, newPos);
     }
 }

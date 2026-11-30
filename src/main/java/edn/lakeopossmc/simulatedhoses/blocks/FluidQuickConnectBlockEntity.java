@@ -50,11 +50,12 @@ import java.util.WeakHashMap;
 // --- FLUID QUICK CONNECT BLOCK ENTITY --- //
 // * While extended, the nearest hose connector whose flange comes close locks on flush
 // * Retracting it, or pulling the connector off by hand, pops the connector off
-public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements HoseEndpoint, IHaveGoggleInformation, ConnectorDock {
+public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements HoseEndpoint, IHaveGoggleInformation, ConnectorDock, PairablePort {
 
     private static final double PORT_SURFACE = 9.0 / 16.0 - 0.5;
     private static final double CAPTURE_RANGE = 0.5;
     private static final double CAPTURE_COS = Math.cos(Math.toRadians(40.0));
+    private static final double STILL_FACING_COS = 0.5;
     private static final double BREAK_DISTANCE = 1.0;
     private static final double RELOCK_DISTANCE = 3.0;
     private static final int LOCK_TICKS = 6;
@@ -102,6 +103,7 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
     private final HosePortHandler portHandler = new HosePortHandler(this);
     private int flow;
     private int lastSyncedFlow;
+    private final PortPairing pairing = new PortPairing(this);
     private FluidStack fluid = FluidStack.EMPTY;
     private FluidStack lastSyncedFluid = FluidStack.EMPTY;
     private boolean spraying;
@@ -174,11 +176,12 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
         this.spraying = this.portHandler.isSpraying();
         this.syncIfNeeded();
 
+        this.pairing.tick();
         if (this.coupledPos != null) {
             this.validateCoupling();
         } else if (this.cooldown > 0) {
             this.cooldown--;
-        } else if (!this.isRetracted() && (this.level.getGameTime() + this.worldPosition.hashCode()) % 2 == 0) {
+        } else if (!this.isRetracted() && !this.pairing.isPaired() && (this.level.getGameTime() + this.worldPosition.hashCode()) % 2 == 0) {
             this.searchForConnector();
         }
 
@@ -253,6 +256,11 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
             return;
         }
         if (this.isRetracted()) {
+            this.pop(false);
+            return;
+        }
+        if (worldDirection(this.level, connector.getBlockPos(), connector.getFlangeDirection())
+                .dot(worldDirection(this.level, this.worldPosition, this.getFacing())) > -STILL_FACING_COS) {
             this.pop(false);
             return;
         }
@@ -620,6 +628,9 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
 
     @Override
     public @Nullable HoseEndpoint getCoupledEndpoint() {
+        if (this.pairing.getPaired() instanceof final FluidQuickConnectBlockEntity paired) {
+            return paired;
+        }
         return this.getCoupledConnector();
     }
 
@@ -630,7 +641,7 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
 
     @Override
     public boolean isOpenOnItsOwn() {
-        return !this.isRetracted() && this.coupledPos == null;
+        return !this.isRetracted() && this.coupledPos == null && !this.pairing.isPaired();
     }
 
     @Override
@@ -668,6 +679,7 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
     @Override
     protected void write(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        this.pairing.write(tag);
         if (this.coupledPos != null) {
             tag.put("CoupledTo", NbtUtils.writeBlockPos(this.coupledPos));
         }
@@ -686,6 +698,7 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
     protected void read(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         this.coupledPos = tag.contains("CoupledTo") ? NbtUtils.readBlockPos(tag, "CoupledTo").orElse(null) : null;
+        this.pairing.read(tag);
         if (clientPacket) {
             this.flow = tag.getInt("Flow");
             this.spraying = tag.getBoolean("Spraying");
@@ -699,11 +712,45 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
     public void invalidate() {
         super.invalidate();
         this.removeLock();
+        this.pairing.invalidate();
         this.portHandler.release();
     }
 
+    //#region // --- PORT PAIRING --- //
+    @Override
+    public SmartBlockEntity pairingOwner() {
+        return this;
+    }
+
+    @Override
+    public PortPairing getPairing() {
+        return this.pairing;
+    }
+
+    @Override
+    public Direction getPortFacing() {
+        return this.getFacing();
+    }
+
+    @Override
+    public Vec3 getPairFacePosition() {
+        return this.getPortPosition();
+    }
+
+    @Override
+    public boolean isPortRetracted() {
+        return this.isRetracted();
+    }
+
+    @Override
+    public boolean hasDockedConnector() {
+        return this.coupledPos != null;
+    }
+    //#endregion
+
     @Override
     public void destroy() {
+        this.pairing.destroy();
         final HoseConnectorBlockEntity connector = this.getCoupledConnector();
         if (connector != null) {
             connector.setQuickConnectPos(null);

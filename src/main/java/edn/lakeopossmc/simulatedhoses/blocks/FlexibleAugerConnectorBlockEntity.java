@@ -21,6 +21,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -43,7 +44,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 // --- FLEXIBLE AUGER CONNECTOR BLOCK ENTITY --- //
-public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implements ItemReciever {
+public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implements ItemReciever, Clearable {
     private static final double ATTACHMENT_OFFSET = 7.0 / 16.0 - 0.5;
 
     private static final Map<Level, Set<FlexibleAugerConnectorBlockEntity>> LOADED = new WeakHashMap<>();
@@ -502,6 +503,14 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
         final Set<FlexibleAugerConnectorBlockEntity> set = this.level != null ? LOADED.get(this.level) : null;
         if (set != null) {
             set.remove(this);
+        }
+    }
+
+    @Override
+    public void clearContent() {
+        this.slot.setStack(ItemStack.EMPTY);
+        for (int i = 0; i < this.actorInventory.getSlots(); i++) {
+            this.actorInventory.setStackInSlot(i, ItemStack.EMPTY);
         }
     }
 }

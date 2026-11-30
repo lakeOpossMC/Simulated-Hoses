@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"MixinRopeItem",
+		"MixinRopeBreakParticles",
 		"MixinEntityStepSound",
 		"MixinFlowingFluidDye",
 		"WolfCollarAccessor",

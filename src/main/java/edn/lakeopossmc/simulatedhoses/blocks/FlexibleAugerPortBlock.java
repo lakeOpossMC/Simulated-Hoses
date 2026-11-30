@@ -3,12 +3,14 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.block.IBE;
+import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -29,7 +31,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 // --- FLEXIBLE AUGER PORT --- //
-public class FlexibleAugerPortBlock extends DirectionalAxisKineticBlock implements IBE<FlexibleAugerPortBlockEntity> {
+public class FlexibleAugerPortBlock extends DirectionalAxisKineticBlock implements IBE<FlexibleAugerPortBlockEntity>, BlockSubLevelAssemblyListener {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     // * Set by a wrench on the port face
     public static final BooleanProperty INVERTED = BooleanProperty.create("inverted");
@@ -137,6 +139,23 @@ public class FlexibleAugerPortBlock extends DirectionalAxisKineticBlock implemen
         super.triggerEvent(state, level, pos, id, param);
         final BlockEntity be = level.getBlockEntity(pos);
         return be != null && be.triggerEvent(id, param);
+    }
+
+    @Override
+    public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState, final BlockPos oldPos, final BlockPos newPos) {
+        portMoved(resultingLevel, oldPos, newPos);
+    }
+
+    public static void portMoved(final ServerLevel resultingLevel, final BlockPos oldPos, final BlockPos newPos) {
+        if (!(resultingLevel.getBlockEntity(newPos) instanceof final FlexibleAugerPortBlockEntity port)) {
+            return;
+        }
+        port.getPairing().remap(oldPos, newPos);
+        if (port.getDocking().getCoupledPos() != null
+                && resultingLevel.getBlockEntity(port.getDocking().getCoupledPos()) instanceof final FlexibleAugerConnectorBlockEntity connector
+                && oldPos.equals(connector.getDockPos())) {
+            connector.setDockPos(newPos);
+        }
     }
 
     @Override

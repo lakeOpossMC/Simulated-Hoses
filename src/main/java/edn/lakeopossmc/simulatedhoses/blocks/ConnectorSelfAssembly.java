@@ -3,6 +3,7 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import edn.lakeopossmc.simulatedhoses.HoseConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -18,6 +19,9 @@ public final class ConnectorSelfAssembly {
 
     // * Waits until the placement has finished before moving
     public static void queue(final ServerLevel level, final BlockPos pos) {
+        if (!HoseConfig.CONNECTOR_SELF_ASSEMBLY.get()) {
+            return;
+        }
         final MinecraftServer server = level.getServer();
         final BlockPos placed = pos.immutable();
         server.tell(new TickTask(server.getTickCount() + 1, () -> assemble(level, placed)));
@@ -29,7 +33,7 @@ public final class ConnectorSelfAssembly {
             return;
         }
         final BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof HoseConnectorBlock)) {
+        if (!(state.getBlock() instanceof HoseConnectorBlock) && !(state.getBlock() instanceof FlexibleAugerConnectorBlock)) {
             return;
         }
 

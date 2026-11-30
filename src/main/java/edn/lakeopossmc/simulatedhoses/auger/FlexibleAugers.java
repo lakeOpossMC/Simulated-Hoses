@@ -185,6 +185,16 @@ public final class FlexibleAugers extends SavedData {
         return false;
     }
 
+    public void relocate(final BlockPos from, final BlockPos to) {
+        for (final FlexibleAuger auger : this.augers.values()) {
+            if (auger.uses(from)) {
+                auger.relocate(from, to);
+                this.sentPoses.remove(auger.id);
+                this.setDirty();
+            }
+        }
+    }
+
     public void removeAt(final ServerLevel level, final BlockPos pos) {
         final FlexibleAuger auger = this.at(pos);
         if (auger != null) {

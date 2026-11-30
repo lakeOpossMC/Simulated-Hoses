@@ -228,6 +228,8 @@ public final class HoseGrabHandler {
         final BlockEntity be = grab.level.getBlockEntity(grab.pos);
         final ConnectorDock quickConnect;
         final Vector3d flange;
+        double pullOffDistance = PULL_OFF_DISTANCE;
+        int pullOffTicks = QUICK_CONNECT_PULL_OFF_TICKS;
         if (be instanceof final HoseConnectorBlockEntity connector) {
             quickConnect = connector.getDock();
             flange = connector.worldFlangePosition();
@@ -242,8 +244,8 @@ public final class HoseGrabHandler {
             return;
         }
         final Vec3 goal = carryGoal(player, grab);
-        if (flange.distance(goal.x, goal.y, goal.z) > PULL_OFF_DISTANCE) {
-            if (++grab.strain >= QUICK_CONNECT_PULL_OFF_TICKS) {
+        if (flange.distance(goal.x, goal.y, goal.z) > pullOffDistance) {
+            if (++grab.strain >= pullOffTicks) {
                 grab.strain = 0;
                 quickConnect.pop(true);
                 return;
@@ -251,7 +253,7 @@ public final class HoseGrabHandler {
         } else {
             grab.strain = Math.max(0, grab.strain - 1);
         }
-        quickConnect.setPullStrain(grab.strain, QUICK_CONNECT_PULL_OFF_TICKS);
+        quickConnect.setPullStrain(grab.strain, pullOffTicks);
     }
 
     public static void physicsTick(final SubLevelPhysicsSystem physicsSystem) {

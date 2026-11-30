@@ -59,7 +59,7 @@ public final class ConnectorMagnetizing {
             return;
         }
 
-        magnetize(level, pos, state, magnetic);
+        replaceInPlace(level, pos, state, magnetic);
         level.playSound(null, pos, SoundEvents.COPPER_BREAK, SoundSource.PLAYERS, 1.0F, 1.0F);
         final Player player = event.getEntity();
         if (!player.hasInfiniteMaterials()) {
@@ -78,7 +78,7 @@ public final class ConnectorMagnetizing {
         return null;
     }
 
-    private static void magnetize(final Level level, final BlockPos pos, final BlockState state, final Block magnetic) {
+    public static void replaceInPlace(final Level level, final BlockPos pos, final BlockState state, final Block magnetic) {
         final BlockEntity old = level.getBlockEntity(pos);
         final CompoundTag data = old != null ? old.saveWithoutMetadata(level.registryAccess()) : null;
         if (data != null) {

@@ -34,6 +34,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -57,7 +58,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // --- FUNNEL ATTACHMENT BLOCK ENTITY --- //
-public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements MenuProvider, FrequencyHolder {
+public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements MenuProvider, FrequencyHolder, Clearable {
     private static final float MAX_RPM = 256.0F;
     private static final double MAX_FLING_SPEED = 1.12;
     private static final double INTERCEPT_DRAG = 0.7;
@@ -743,5 +744,12 @@ public class FunnelAttachmentBlockEntity extends SmartBlockEntity implements Men
             this.caughtAngles.clear();
             this.buffer.setStackInSlot(0, ItemStack.EMPTY);
         }
+    }
+
+    @Override
+    public void clearContent() {
+        this.buffer.setStackInSlot(0, ItemStack.EMPTY);
+        this.caught.clear();
+        this.caughtAngles.clear();
     }
 }

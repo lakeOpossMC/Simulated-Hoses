@@ -50,11 +50,12 @@ public final class FlexibleAuger {
     //#region // --- TUNING --- //
     private static final double SEGMENT_MASS = 0.4;
     private static final double KNOT_MAX_BEND = FlexibleAugerShape.FLAT_TOUCH_BEND;
-    private static final double KNOT_MAX_TWIST = Math.toRadians(4.0);
+    private static final double KNOT_MAX_TWIST = Math.toRadians(45.0);
     private static final double KNOT_MAX_STRETCH = FlexibleAugerShape.KNOT_MAX_STRETCH;
     private static final double KNOT_MAX_SQUASH = FlexibleAugerShape.KNOT_MAX_SQUASH;
     private static final double KNOT_BEND_STIFFNESS = 30.0;
     private static final double KNOT_BEND_DAMPING = 12.0;
+    private static final double KNOT_TWIST_STIFFNESS = 6.0;
     private static final double KNOT_TWIST_DAMPING = 12.0;
     private static final double KNOT_STRETCH_STIFFNESS = 200.0;
     private static final double KNOT_STRETCH_DAMPING = 30.0;
@@ -71,8 +72,8 @@ public final class FlexibleAuger {
     private static final Quaterniond IDENTITY = new Quaterniond();
 
     public final UUID id;
-    public final BlockPos start;
-    public final BlockPos end;
+    public BlockPos start;
+    public BlockPos end;
     public final int segments;
     final double[] poses;
     final AugerSlot[] slots;
@@ -146,6 +147,16 @@ public final class FlexibleAuger {
 
     public boolean uses(final BlockPos pos) {
         return this.start.equals(pos) || this.end.equals(pos);
+    }
+
+    void relocate(final BlockPos from, final BlockPos to) {
+        this.unbuild();
+        if (this.start.equals(from)) {
+            this.start = to.immutable();
+        }
+        if (this.end.equals(from)) {
+            this.end = to.immutable();
+        }
     }
 
     public Vec3 middle() {
@@ -345,7 +356,7 @@ public final class FlexibleAuger {
         joint.setMotor(ConstraintJointAxis.LINEAR_Y, 0.0, KNOT_STRETCH_STIFFNESS, KNOT_STRETCH_DAMPING, false, 0.0);
         joint.setMotor(ConstraintJointAxis.ANGULAR_X, 0.0, KNOT_BEND_STIFFNESS, KNOT_BEND_DAMPING, false, 0.0);
         joint.setMotor(ConstraintJointAxis.ANGULAR_Z, 0.0, KNOT_BEND_STIFFNESS, KNOT_BEND_DAMPING, false, 0.0);
-        joint.setMotor(ConstraintJointAxis.ANGULAR_Y, 0.0, 0.0, KNOT_TWIST_DAMPING, false, 0.0);
+        joint.setMotor(ConstraintJointAxis.ANGULAR_Y, 0.0, KNOT_TWIST_STIFFNESS, KNOT_TWIST_DAMPING, false, 0.0);
         this.joints.add(joint);
     }
 

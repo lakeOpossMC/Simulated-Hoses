@@ -168,12 +168,15 @@ public final class HoseStrandRenderer {
         }
     }
 
-    private static @NotNull ObjectArrayList<HoseRenderPoint> buildRenderPoints(final float partialTick, final List<ClientRopePoint> inputPoints) {
+    public static @NotNull ObjectArrayList<HoseRenderPoint> buildRenderPoints(final float partialTick, final List<ClientRopePoint> inputPoints) {
         final ObjectArrayList<HoseRenderPoint> renderPoints = new ObjectArrayList<>();
         final ObjectArrayList<ClientRopePoint> points = new ObjectArrayList<>(inputPoints);
 
         while (points.size() >= 2 && points.getFirst().position().distanceSquared(points.get(1).position()) < 1e-3) {
             points.removeFirst();
+        }
+        while (points.size() >= 2 && points.getLast().position().distanceSquared(points.get(points.size() - 2).position()) < 1e-3) {
+            points.removeLast();
         }
 
         if (points.size() <= 1) {

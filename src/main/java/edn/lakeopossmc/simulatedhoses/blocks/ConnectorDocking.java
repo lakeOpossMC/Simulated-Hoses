@@ -28,6 +28,7 @@ import org.joml.Vector3d;
 
 import java.util.Collections;
 import java.util.List;
+import java.lang.ref.WeakReference;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -37,6 +38,8 @@ import java.util.function.Supplier;
 // --- DOCKING A CONNECTOR --- //
 public final class ConnectorDocking {
     private static final double CAPTURE_RANGE = 0.5;
+    private static final double RIGID_RANGE = 0.2;
+    private static final double STILL_FACING_COS = 0.5;
     private static final double CAPTURE_COS = Math.cos(Math.toRadians(40.0));
     private static final double BREAK_DISTANCE = 1.0;
     private static final double RELOCK_DISTANCE = 3.0;
@@ -68,11 +71,13 @@ public final class ConnectorDocking {
     @Nullable
     private LockSmoother lockSmoother;
     private int cooldown;
+    private BooleanSupplier searchBlocked = () -> false;
+
     // * Ticks the coupled connector has been missing for
     private int missingTicks;
     // * The connector just popped off, ignored until it has been moved away
     @Nullable
-    private BlockPos poppedPos;
+    private WeakReference<FlexibleAugerConnectorBlockEntity> popped;
 
     private int pullStrain;
     private long pullStrainTick;
@@ -88,6 +93,10 @@ public final class ConnectorDocking {
     private float stretch;
     private float stretchPrevious;
     private float stretchTarget;
+    private float seat;
+    private float seatPrevious;
+    private float portSeat;
+    private float portSeatPrevious;
     private boolean animationStarted;
 
     public ConnectorDocking(final SmartBlockEntity owner, final Supplier<Direction> facing, final BooleanSupplier retracted,
@@ -122,7 +131,7 @@ public final class ConnectorDocking {
             this.validateCoupling();
         } else if (this.cooldown > 0) {
             this.cooldown--;
-        } else if (!this.retracted.getAsBoolean() && (level.getGameTime() + this.pos().hashCode()) % 2 == 0) {
+        } else if (!this.retracted.getAsBoolean() && !this.searchBlocked.getAsBoolean() && (level.getGameTime() + this.pos().hashCode()) % 2 == 0) {
             this.searchForConnector();
         }
         if (this.lockSmoother != null && ++this.lockSmoother.ticks >= LOCK_TICKS) {
@@ -135,6 +144,20 @@ public final class ConnectorDocking {
 
     //#region // --- FINDING AND LOCKING ON --- //
     private void searchForConnector() {
+        this.searchAmong(FlexibleAugerConnectorBlockEntity.loaded(this.level()));
+    }
+
+    public void setSearchBlocked(final BooleanSupplier blocked) {
+        this.searchBlocked = blocked;
+    }
+
+    public void offer(final FlexibleAugerConnectorBlockEntity connector) {
+        if (this.coupledPos == null && !this.retracted.getAsBoolean() && !this.searchBlocked.getAsBoolean()) {
+            this.searchAmong(List.of(connector));
+        }
+    }
+
+    private void searchAmong(final Iterable<FlexibleAugerConnectorBlockEntity> candidates) {
         final Level level = this.level();
         final SubLevel ownSubLevel = Sable.HELPER.getContaining(this.owner);
         final Vector3d port = this.worldPortPosition();
@@ -142,17 +165,17 @@ public final class ConnectorDocking {
 
         FlexibleAugerConnectorBlockEntity best = null;
         double closest = CAPTURE_RANGE;
-        for (final FlexibleAugerConnectorBlockEntity connector : FlexibleAugerConnectorBlockEntity.loaded(level)) {
+        for (final FlexibleAugerConnectorBlockEntity connector : candidates) {
             if (connector.isRemoved() || connector.isHeld() || connector.hasAttachment()) {
                 continue;
             }
-            if (Sable.HELPER.getContaining(connector) == ownSubLevel) {
+            final double distance = connector.worldFlangePosition().distance(port);
+            if (Sable.HELPER.getContaining(connector) == ownSubLevel && distance > RIGID_RANGE) {
                 continue;
             }
-            final double distance = connector.worldFlangePosition().distance(port);
-            if (connector.getBlockPos().equals(this.poppedPos)) {
+            if (this.popped != null && this.popped.get() == connector) {
                 if (distance > CAPTURE_RANGE * 2) {
-                    this.poppedPos = null;
+                    this.popped = null;
                 }
                 continue;
             }
@@ -175,6 +198,7 @@ public final class ConnectorDocking {
     private void couple(final FlexibleAugerConnectorBlockEntity connector) {
         this.coupledPos = connector.getBlockPos();
         connector.setDockPos(this.pos());
+        connector.sendData();
         this.createLock(connector, false);
         this.owner.setChanged();
         this.owner.sendData();
@@ -188,13 +212,26 @@ public final class ConnectorDocking {
 
     public boolean isHolding() {
         this.dropDeadLock();
-        return this.lock != null || this.lockSmoother != null;
+        return this.lock != null || this.lockSmoother != null || this.isRigid(this.getCoupledConnector());
+    }
+
+    private boolean isRigid(@Nullable final FlexibleAugerConnectorBlockEntity connector) {
+        return connector != null && Sable.HELPER.getContaining(connector) == Sable.HELPER.getContaining(this.owner);
     }
 
     private void validateCoupling() {
         final FlexibleAugerConnectorBlockEntity connector = this.getCoupledConnector();
         if (connector == null) {
             this.removeLock();
+            if (this.level().isLoaded(this.coupledPos)
+                    && this.level().getBlockEntity(this.coupledPos) instanceof final FlexibleAugerConnectorBlockEntity replacement
+                    && replacement.getDockPos() == null) {
+                this.clearCoupling(null);
+                if (!this.retracted.getAsBoolean()) {
+                    this.searchForConnector();
+                }
+                return;
+            }
             if (!this.retracted.getAsBoolean() && (!this.level().isLoaded(this.coupledPos) || ++this.missingTicks < PARTNER_GRACE)) {
                 return;
             }
@@ -206,7 +243,19 @@ public final class ConnectorDocking {
             this.pop(false);
             return;
         }
+        if (FluidQuickConnectBlockEntity.worldDirection(this.level(), connector.getBlockPos(), connector.getFlangeDirection())
+                .dot(FluidQuickConnectBlockEntity.worldDirection(this.level(), this.pos(), this.facing.get())) > -STILL_FACING_COS) {
+            this.pop(false);
+            return;
+        }
         this.dropDeadLock();
+        if (this.isRigid(connector)) {
+            this.removeLock();
+            if (connector.worldFlangePosition().distance(this.worldPortPosition()) > BREAK_DISTANCE) {
+                this.pop(false);
+            }
+            return;
+        }
         // * Locks are not saved, so put it back after a reload
         if (this.lock == null && this.lockSmoother == null) {
             final double drift = connector.worldFlangePosition().distance(this.worldPortPosition());
@@ -228,7 +277,7 @@ public final class ConnectorDocking {
         final FlexibleAugerConnectorBlockEntity connector = this.getCoupledConnector();
         this.clearCoupling(connector);
         this.cooldown = POP_COOLDOWN;
-        this.poppedPos = connector != null ? connector.getBlockPos() : null;
+        this.popped = pulled && connector != null ? new WeakReference<>(connector) : null;
 
         final Level level = this.level();
         final Vector3d at = this.worldPortPosition();
@@ -245,6 +294,7 @@ public final class ConnectorDocking {
         this.coupledPos = null;
         if (connector != null && Objects.equals(connector.getDockPos(), this.pos())) {
             connector.setDockPos(null);
+            connector.sendData();
         }
         this.owner.setChanged();
         this.owner.sendData();
@@ -267,6 +317,14 @@ public final class ConnectorDocking {
     @Nullable
     public BlockPos getCoupledPos() {
         return this.coupledPos;
+    }
+
+    public void remapCoupled(final BlockPos from, final BlockPos to) {
+        if (from.equals(this.coupledPos)) {
+            this.removeLock();
+            this.coupledPos = to.immutable();
+            this.owner.setChanged();
+        }
     }
 
     // * Centre of the port face the flange mates with
@@ -471,6 +529,17 @@ public final class ConnectorDocking {
         this.stretchPrevious = this.stretch;
 
         this.extender += (extenderTarget - this.extender) * 0.3F;
+
+        this.seatPrevious = this.seat;
+        this.portSeatPrevious = this.portSeat;
+        final float seatTarget = -this.rigidGap();
+        if (seatTarget < Math.max(this.seat, this.portSeat)) {
+            this.portSeat += (seatTarget - this.portSeat) * 0.3F;
+            this.seat += (this.portSeat - this.seat) * 0.18F;
+        } else {
+            this.seat += (seatTarget - this.seat) * 0.3F;
+            this.portSeat += (this.seat - this.portSeat) * 0.18F;
+        }
         this.stretch += (this.stretchTarget - this.stretch) * 0.4F;
         this.port += (portTarget - this.port) * 0.22F;
 
@@ -506,14 +575,51 @@ public final class ConnectorDocking {
         return false;
     }
 
+    private float rigidGap() {
+        final FlexibleAugerConnectorBlockEntity connector = this.seatedConnector();
+        if (connector == null) {
+            return 0.0F;
+        }
+        final Direction facing = this.facing.get();
+        final Vec3 port = Vec3.atCenterOf(this.pos()).add(facing.getStepX() * this.portSurface, facing.getStepY() * this.portSurface, facing.getStepZ() * this.portSurface);
+        final Vec3 gap = port.subtract(connector.getFlangePosition());
+        final double along = gap.x * facing.getStepX() + gap.y * facing.getStepY() + gap.z * facing.getStepZ();
+        return (float) Mth.clamp(along * 16.0, 0.0, 6.0);
+    }
+
+    @Nullable
+    private FlexibleAugerConnectorBlockEntity seatedConnector() {
+        final Level level = this.level();
+        if (level == null) {
+            return null;
+        }
+        if (this.coupledPos != null) {
+            return level.isLoaded(this.coupledPos) && level.getBlockEntity(this.coupledPos) instanceof final FlexibleAugerConnectorBlockEntity connector
+                    && this.pos().equals(connector.getDockPos()) && this.isRigid(connector) ? connector : null;
+        }
+        if (this.retracted.getAsBoolean()) {
+            return null;
+        }
+        final Direction facing = this.facing.get();
+        final BlockPos front = this.pos().relative(facing);
+        return level.isLoaded(front) && level.getBlockEntity(front) instanceof final FlexibleAugerConnectorBlockEntity connector
+                && connector.getDockPos() == null && connector.getFlangeDirection() == facing.getOpposite() && this.isRigid(connector) ? connector : null;
+    }
+
+    private float bounce(final float partialTicks) {
+        return Mth.lerp(partialTicks, this.wobblePrevious, this.wobble) + Mth.lerp(partialTicks, this.stretchPrevious, this.stretch);
+    }
+
     public float getExtenderOffset(final float partialTicks) {
-        return Mth.lerp(partialTicks, this.extenderPrevious, this.extender) + Mth.lerp(partialTicks, this.wobblePrevious, this.wobble)
-                + Mth.lerp(partialTicks, this.stretchPrevious, this.stretch);
+        final float retract = Mth.lerp(partialTicks, this.extenderPrevious, this.extender);
+        final float seated = Mth.lerp(partialTicks, this.seatPrevious, this.seat);
+        return Math.min(retract, seated) + this.bounce(partialTicks);
     }
 
     public float getPortOffset(final float partialTicks) {
-        return this.getExtenderOffset(partialTicks) + Mth.lerp(partialTicks, this.portPrevious, this.port)
-                + 0.15F * Mth.lerp(partialTicks, this.wobblePrevious, this.wobble);
+        final float retract = Mth.lerp(partialTicks, this.extenderPrevious, this.extender) + Mth.lerp(partialTicks, this.portPrevious, this.port);
+        final float seated = Mth.lerp(partialTicks, this.portSeatPrevious, this.portSeat);
+        return Math.min(retract, seated) + this.bounce(partialTicks) + 0.15F * Mth.lerp(partialTicks, this.wobblePrevious, this.wobble);
     }
     //#endregion
 
@@ -534,13 +640,13 @@ public final class ConnectorDocking {
 
     public void destroy() {
         final FlexibleAugerConnectorBlockEntity connector = this.getCoupledConnector();
+        this.removeLock();
+        this.coupledPos = null;
         if (connector != null) {
             KineticLinks.beforeUnlink(this.level(), connector.getBlockPos());
             connector.setDockPos(null);
             KineticLinks.relink(this.level(), connector.getBlockPos());
         }
-        this.removeLock();
-        this.coupledPos = null;
     }
     //#endregion
 }

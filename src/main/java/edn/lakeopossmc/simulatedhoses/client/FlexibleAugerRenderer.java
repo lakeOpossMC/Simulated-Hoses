@@ -77,6 +77,55 @@ public final class FlexibleAugerRenderer {
     private static final Map<UUID, Shown> AUGERS = new HashMap<>();
     private static int ticks;
 
+    //#region // --- PLAYBACK CLOCK --- //
+    private static final double PLAYBACK_CATCH_UP = 3.0;
+    private static final double PLAYBACK_SNAP = 8.0;
+    private static final double RATE_SMOOTHING = 0.15;
+    private static double serverTickRate = 20.0;
+    private static long latestTick = -1L;
+    private static long latestTickNanos;
+    private static double playTick;
+    private static long lastFrameNanos;
+    private static boolean playing;
+
+    private static void heardTick(final long tick) {
+        final long now = System.nanoTime();
+        if (latestTick >= 0L && tick > latestTick) {
+            final double seconds = (now - latestTickNanos) / 1.0e9;
+            if (seconds > 1.0e-3) {
+                final double rate = Mth.clamp((tick - latestTick) / seconds, 1.0, 60.0);
+                serverTickRate += (rate - serverTickRate) * RATE_SMOOTHING;
+            }
+        }
+        if (tick > latestTick || tick < latestTick - 200L) {
+            latestTick = tick;
+            latestTickNanos = now;
+        }
+    }
+
+    private static double playbackTick() {
+        final long now = System.nanoTime();
+        final double sinceNewest = Math.min(2.0, (now - latestTickNanos) / 1.0e9 * serverTickRate);
+        final double target = latestTick + sinceNewest - INTERPOLATION_DELAY;
+        if (!playing) {
+            playTick = target;
+            lastFrameNanos = now;
+            playing = true;
+            return playTick;
+        }
+        final double seconds = Math.min(0.25, (now - lastFrameNanos) / 1.0e9);
+        lastFrameNanos = now;
+        playTick += seconds * serverTickRate;
+        final double error = target - playTick;
+        if (Math.abs(error) > PLAYBACK_SNAP) {
+            playTick = target;
+        } else {
+            playTick += error * Math.min(1.0, seconds * PLAYBACK_CATCH_UP);
+        }
+        return playTick;
+    }
+    //#endregion
+
     private record Snapshot(long tick, float[] data) {
     }
 
@@ -134,6 +183,7 @@ public final class FlexibleAugerRenderer {
             shown.snapshots.pollLast();
         }
         shown.snapshots.addLast(new Snapshot(packet.tick(), packet.data()));
+        heardTick(packet.tick());
         while (shown.snapshots.size() > KEPT_SNAPSHOTS) {
             shown.snapshots.pollFirst();
         }
@@ -185,7 +235,7 @@ public final class FlexibleAugerRenderer {
         }
 
         final Vec3 camera = event.getCamera().getPosition();
-        final double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        final double playback = playbackTick();
         final PoseStack ps = event.getPoseStack();
         final Frustum frustum = event.getFrustum();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
@@ -200,7 +250,7 @@ public final class FlexibleAugerRenderer {
         int hoveredSegments = 0;
         for (final Map.Entry<UUID, Shown> entry : AUGERS.entrySet()) {
             final Shown shown = entry.getValue();
-            final float[] sampled = sample(shown, now + shown.clockOffset - INTERPOLATION_DELAY);
+            final float[] sampled = sample(shown, playback);
             if (sampled == null) {
                 continue;
             }

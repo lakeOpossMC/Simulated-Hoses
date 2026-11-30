@@ -2,6 +2,7 @@ package edn.lakeopossmc.simulatedhoses;
 
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
+import edn.lakeopossmc.simulatedhoses.blocks.PortPairing;
 import edn.lakeopossmc.simulatedhoses.blocks.ConnectorDocking;
 import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlockEntity;
@@ -61,6 +62,7 @@ public final class HoseCommonEvents {
         HoseGrabHandler.physicsTick(physicsSystem);
         FluidQuickConnectBlockEntity.physicsTick(physicsSystem);
         ConnectorDocking.physicsTick(physicsSystem);
+        PortPairing.physicsTick(physicsSystem);
         FlexibleAugers.onPhysicsTick(physicsSystem, timeStep);
     }
 

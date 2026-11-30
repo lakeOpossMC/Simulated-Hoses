@@ -3,9 +3,13 @@ package edn.lakeopossmc.simulatedhoses.blocks;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlock;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticEffectHandler;
 import dev.ryanhcode.sable.util.LevelAccelerator;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.BlockHarvester;
+import dev.simulated_team.simulated.content.blocks.auger_shaft.AugerInventory;
+import dev.simulated_team.simulated.content.blocks.auger_shaft.AugerShaftBlock;
+import dev.simulated_team.simulated.content.blocks.auger_shaft.AugerShaftBlockEntity;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.ItemReciever;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.auger_groups.AugerDistributor;
 import dev.simulated_team.simulated.content.particle.AugerIndicatorParticleData;
@@ -21,6 +25,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -38,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 // --- FLEXIBLE AUGER PORT BLOCK ENTITY --- //
-public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements ConnectorDock, ItemReciever {
+public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements ConnectorDock, ItemReciever, PairablePort, Clearable {
     private static final double PORT_SURFACE = 18.0 / 16.0 - 0.5;
     private static final float EXTENDER_RETRACT = 2.0F;
     private static final float PORT_RETRACT = 1.9F;
@@ -49,6 +54,12 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
 
     private final ConnectorDocking docking = new ConnectorDocking(this, this::getFacing, this::isRetracted,
             PORT_SURFACE, EXTENDER_RETRACT, PORT_RETRACT);
+    private final PortPairing pairing = new PortPairing(this);
+
+    {
+        this.docking.setSearchBlocked(this.pairing::isPaired);
+    }
+
     private final AugerSlot slot = new AugerSlot();
     private final ItemStackHandler actorInventory = new ItemStackHandler(ACTOR_SLOTS) {
         @Override
@@ -139,6 +150,7 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
         super.tick();
         this.docking.tick();
         if (this.level instanceof final ServerLevel serverLevel) {
+            this.pairing.tick();
             this.moveItems(serverLevel);
         } else if (this.level != null) {
             this.tickPortShaft();
@@ -153,12 +165,21 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             this.portShaftSpin = target;
         }
         this.portShaftAnglePrevious = this.portShaftAngle;
-        this.portShaftAngle += this.getSpeed() * 0.3F * this.portShaftSpin;
+        this.portShaftAngle += this.flowSpeed() * 0.3F * this.portShaftSpin;
         if (Math.abs(this.portShaftAngle) > 3600.0F) {
             final float wrap = this.portShaftAngle - this.portShaftAngle % 360.0F;
             this.portShaftAngle -= wrap;
             this.portShaftAnglePrevious -= wrap;
         }
+    }
+
+    private float flowSpeed() {
+        final Mode mode = this.getMode();
+        if (mode == Mode.IDLE) {
+            return 0.0F;
+        }
+        final float along = Math.abs(this.getSpeed()) * this.getFacing().getAxisDirection().getStep();
+        return mode == Mode.PULLING ? along : -along;
     }
 
     // * [radians]
@@ -201,11 +222,18 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             final FlexibleAuger auger = connector != null ? FlexibleAugers.get(level).at(connector.getBlockPos()) : null;
             if (auger != null) {
                 this.slot.setStack(auger.receive(level, connector.getBlockPos(), before));
+            } else if (this.pairing.getPaired() instanceof final FlexibleAugerPortBlockEntity paired) {
+                this.slot.setStack(paired.acceptFromLine(before));
             }
-        } else if (!this.isRearPowered()) {
-            final IItemHandler inventory = this.getInventory();
-            if (inventory != null) {
-                this.slot.setStack(ItemHandlerHelper.insertItem(inventory, before, false));
+        } else {
+            final AugerShaftBlockEntity auger = this.rearAuger(false);
+            if (auger != null) {
+                this.slot.setStack(auger.getInventory().insertSlot(before, 0, false));
+            } else if (!this.isRearPowered()) {
+                final IItemHandler inventory = this.getInventory();
+                if (inventory != null) {
+                    this.slot.setStack(ItemHandlerHelper.insertItem(inventory, before, false));
+                }
             }
         }
         if (this.slot.getStack().getCount() != count) {
@@ -232,6 +260,19 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             this.notifyUpdate();
             return;
         }
+        final AugerShaftBlockEntity auger = this.incomingAuger();
+        if (auger != null) {
+            final AugerInventory augerInventory = auger.getInventory();
+            if (!augerInventory.isEmpty()) {
+                final ItemStack taken = augerInventory.extractSlot(0, augerInventory.getItem(0).getCount(), false);
+                final ItemStack left = this.slot.insert(taken);
+                if (!left.isEmpty()) {
+                    augerInventory.insertSlot(left, 0, false);
+                }
+                this.notifyUpdate();
+            }
+            return;
+        }
         if (this.isRearPowered()) {
             return;
         }
@@ -247,6 +288,40 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             this.notifyUpdate();
             return;
         }
+    }
+
+    @Nullable
+    private static Direction augerFlow(final AugerShaftBlockEntity auger) {
+        if (auger.getSpeed() == 0.0F) {
+            return null;
+        }
+        final Direction.AxisDirection flowing = auger.getSpeed() > 0.0F ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE;
+        return Direction.get(flowing, auger.getBlockState().getValue(AugerShaftBlock.AXIS));
+    }
+
+    @Nullable
+    private AugerShaftBlockEntity rearAuger(final boolean incoming) {
+        final Direction side = FlexibleAugerPortBlock.getInventorySide(this.getBlockState());
+        if (this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final AugerShaftBlockEntity auger
+                && augerFlow(auger) == (incoming ? side.getOpposite() : side)) {
+            return auger;
+        }
+        return null;
+    }
+
+    @Nullable
+    private AugerShaftBlockEntity incomingAuger() {
+        final Direction front = this.getFacing();
+        for (final Direction side : Direction.values()) {
+            if (side == front) {
+                continue;
+            }
+            if (this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final AugerShaftBlockEntity auger
+                    && augerFlow(auger) == side.getOpposite()) {
+                return auger;
+            }
+        }
+        return null;
     }
 
     public ItemStack acceptFromLine(final ItemStack stack) {
@@ -406,6 +481,10 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
         if (connector != null && this.level.isLoaded(connector)) {
             neighbours.add(connector);
         }
+        final BlockPos paired = this.pairing.getPairedPos();
+        if (paired != null && this.level.isLoaded(paired)) {
+            neighbours.add(paired);
+        }
         return neighbours;
     }
 
@@ -416,8 +495,54 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
                 && this.worldPosition.equals(connector.getDockPos())) {
             return 1.0F;
         }
+        if (target instanceof final FlexibleAugerPortBlockEntity paired && target.getBlockPos().equals(this.pairing.getPairedPos())
+                && this.worldPosition.equals(paired.pairing.getPairedPos())) {
+            return -(float) (this.getFacing().getAxisDirection().getStep() * paired.getFacing().getAxisDirection().getStep());
+        }
         return 0.0F;
     }
+
+    //#region // --- PORT PAIRING --- //
+    @Override
+    public SmartBlockEntity pairingOwner() {
+        return this;
+    }
+
+    @Override
+    public PortPairing getPairing() {
+        return this.pairing;
+    }
+
+    @Override
+    public Direction getPortFacing() {
+        return this.getFacing();
+    }
+
+    @Override
+    public Vec3 getPairFacePosition() {
+        return this.docking.getPortPosition();
+    }
+
+    @Override
+    public boolean isPortRetracted() {
+        return this.isRetracted();
+    }
+
+    @Override
+    public boolean hasDockedConnector() {
+        return this.docking.getCoupledPos() != null;
+    }
+
+    @Override
+    public void beforePairChange() {
+        KineticLinks.beforeUnlink(this.level, this.worldPosition);
+    }
+
+    @Override
+    public void afterPairChange() {
+        KineticLinks.relink(this.level, this.worldPosition);
+    }
+    //#endregion
 
     public ConnectorDocking getDocking() {
         return this.docking;
@@ -480,6 +605,7 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     protected void write(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         this.docking.write(tag);
+        this.pairing.write(tag);
         tag.put("Carrying", this.slot.save(registries, !clientPacket));
         tag.put("ActorInventory", this.actorInventory.serializeNBT(registries));
     }
@@ -488,6 +614,7 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     protected void read(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         this.docking.read(tag);
+        this.pairing.read(tag);
         this.slot.load(tag.getCompound("Carrying"), registries, !clientPacket);
         if (tag.contains("ActorInventory")) {
             this.actorInventory.deserializeNBT(registries, tag.getCompound("ActorInventory"));
@@ -498,11 +625,13 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     public void invalidate() {
         super.invalidate();
         this.docking.invalidate();
+        this.pairing.invalidate();
     }
 
     @Override
     public void destroy() {
         this.docking.destroy();
+        this.pairing.destroy();
         if (this.level instanceof final ServerLevel level) {
             Containers.dropItemStack(level, this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(), this.slot.getStack());
             this.slot.setStack(ItemStack.EMPTY);
@@ -512,5 +641,13 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             }
         }
         super.destroy();
+    }
+
+    @Override
+    public void clearContent() {
+        this.slot.setStack(ItemStack.EMPTY);
+        for (int i = 0; i < this.actorInventory.getSlots(); i++) {
+            this.actorInventory.setStackInSlot(i, ItemStack.EMPTY);
+        }
     }
 }
