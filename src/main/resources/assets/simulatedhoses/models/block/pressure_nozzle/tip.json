@@ -3,7 +3,7 @@
 	"render_type": "minecraft:cutout",
 	"textures": {
 		"0": "simulatedhoses:block/pressure_nozzle/pressure_nozzle",
-		"particle": "simulatedhoses:block/pressure_nozzle/pressure_nozzle"
+		"particle": "simulatedhoses:block/hose_connector/hose_connector_particle"
 	},
 	"elements": [
 		{
