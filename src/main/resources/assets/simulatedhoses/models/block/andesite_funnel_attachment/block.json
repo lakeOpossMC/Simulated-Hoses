@@ -3,7 +3,7 @@
 	"render_type": "cutout_mipped",
 	"textures": {
 		"3": "simulatedhoses:block/andesite_funnel_attachment/andesite_funnel_attachment",
-		"particle": "simulatedhoses:block/andesite_funnel_attachment/andesite_funnel_attachment"
+		"particle": "create:block/andesite_block"
 	},
 	"elements": [
 		{

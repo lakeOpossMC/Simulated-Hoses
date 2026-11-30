@@ -4,7 +4,7 @@
     "0": "simulatedhoses:block/flexible_auger/shaft",
     "1": "create:block/axis",
     "2": "create:block/axis_top",
-    "particle": "simulatedhoses:block/flexible_auger/shaft"
+    "particle": "simulatedhoses:block/flexible_auger/flexible_auger_particle"
   },
   "elements": [
     {

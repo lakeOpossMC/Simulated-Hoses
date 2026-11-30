@@ -3,7 +3,7 @@
 	"render_type": "cutout_mipped",
 	"textures": {
 		"3": "simulatedhoses:block/brass_funnel_attachment/brass_funnel_attachment",
-		"particle": "simulatedhoses:block/brass_funnel_attachment/brass_funnel_attachment"
+		"particle": "create:block/brass_block"
 	},
 	"elements": [
 		{

@@ -5,7 +5,7 @@
 		"0": "simulatedhoses:block/magnetic_auger_connector/magnetic_auger_connector",
 		"1": "create:block/axis_top",
 		"2": "create:block/axis",
-		"particle": "simulatedhoses:block/magnetic_auger_connector/magnetic_auger_connector"
+		"particle": "simulatedhoses:block/magnetic_auger_connector/magnetic_auger_connector_particle"
 	},
 	"elements": [
 		{

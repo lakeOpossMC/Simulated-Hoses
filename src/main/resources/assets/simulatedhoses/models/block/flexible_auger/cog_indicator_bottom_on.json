@@ -2,7 +2,7 @@
   "parent": "block/block",
   "textures": {
     "1": "simulatedhoses:block/flexible_auger/cog_powered",
-    "particle": "simulatedhoses:block/flexible_auger/shaft"
+    "particle": "simulatedhoses:block/flexible_auger/flexible_auger_particle"
   },
   "elements": [
     {

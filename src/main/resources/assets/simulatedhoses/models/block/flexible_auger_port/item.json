@@ -5,7 +5,7 @@
 		"0": "simulatedhoses:block/flexible_auger_port/flexible_auger_port",
 		"1": "create:block/axis_top",
 		"2": "create:block/axis",
-		"particle": "simulatedhoses:block/flexible_auger_port/flexible_auger_port"
+		"particle": "create:block/industrial_iron_block"
 	},
 	"elements": [
 		{
