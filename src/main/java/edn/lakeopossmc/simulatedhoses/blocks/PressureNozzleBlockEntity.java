@@ -4,6 +4,7 @@ import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import edn.lakeopossmc.simulatedhoses.HoseFluids;
+import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.client.NozzleSpray;
 import edn.lakeopossmc.simulatedhoses.client.NozzleSpraySound;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodSounds;
@@ -22,9 +23,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -37,8 +43,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 // --- PRESSURE NOZZLE BLOCK ENTITY --- //
-// * Closed until whoever is carrying it pulls the trigger
-public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, SpraySource {
+// * Closed until whoever is carrying it pulls the trigger, or its redstone link frequency is powered
+public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, SpraySource, MenuProvider, FrequencyHolder {
     public static final float FULL_FLOW = 250.0F;
     private static final int MAX_INTAKE = 250;
     private static final int SYNC_INTERVAL = 10;
@@ -54,7 +60,11 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
     public static final float TIP_EXTRA_MAX = 2.0F;
     public static final float PRESS_EASE = 0.45F;
 
+    private static final ResourceLocation FREQUENCY_TEXTURE = ResourceLocation.fromNamespaceAndPath(SimulatedHosesMod.MOD_ID, "textures/gui/link_frequency_gui.png");
+    private static final int FREQUENCY_PANEL_U = 140;
+
     private final IFluidHandler intake = new Intake();
+    private final LinkFrequency frequency = new LinkFrequency(this);
     private final NozzleProcessing.BlockProgress spoutProgress = new NozzleProcessing.BlockProgress();
     private final NozzleClouds.Progress cloudProgress = new NozzleClouds.Progress();
     private final NozzleConsumingEffects.Progress consumingProgress = new NozzleConsumingEffects.Progress();
@@ -138,7 +148,9 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
             return;
         }
 
-        this.triggered = HoseGrabHandler.isTriggerHeld(this.level, this.worldPosition, this.getConnectorPos());
+        this.frequency.tick();
+        this.triggered = this.frequency.isPowered()
+                || HoseGrabHandler.isTriggerHeld(this.level, this.worldPosition, this.getConnectorPos());
         this.flow = this.getFlowThisTick();
         this.spraying = this.triggered && this.flow > 0;
         this.syncIfNeeded();
@@ -276,6 +288,54 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
     }
     //#endregion
 
+    //#region // --- REDSTONE LINK FREQUENCY --- //
+    @Override
+    public LinkFrequency getLinkFrequency() {
+        return this.frequency;
+    }
+
+    // * From the screen
+    @Override
+    public void setFrequencies(final ItemStack first, final ItemStack last) {
+        if (this.frequency.set(first, last)) {
+            this.setChanged();
+            this.sendData();
+        }
+    }
+
+    @Override
+    public ResourceLocation getFrequencyTexture() {
+        return FREQUENCY_TEXTURE;
+    }
+
+    @Override
+    public int getFrequencyPanelU() {
+        return FREQUENCY_PANEL_U;
+    }
+
+    @Override
+    public int getFrequencyPanelV() {
+        return 0;
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return this.getBlockState().getBlock().getName();
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(final int id, final Inventory inventory, final Player player) {
+        return new LinkFrequencyMenu(id, inventory, this);
+    }
+
+    // * Runs on break and on chunk unload
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        this.frequency.leave();
+    }
+    //#endregion
+
     //#region // --- CLIENT ANIMATION --- //
     private void tickAnimation() {
         final float fraction = this.spraying ? Mth.clamp(this.flow / FULL_FLOW, 0.0F, 1.0F) : 0.0F;
@@ -333,6 +393,7 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
     @Override
     protected void write(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        this.frequency.write(tag, registries);
         if (clientPacket) {
             tag.putInt("Flow", this.flow);
             tag.putBoolean("Spraying", this.spraying);
@@ -345,6 +406,7 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
     @Override
     protected void read(final CompoundTag tag, final HolderLookup.Provider registries, final boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        this.frequency.read(tag, registries);
         if (clientPacket) {
             this.flow = tag.getInt("Flow");
             this.spraying = tag.getBoolean("Spraying");
@@ -355,7 +417,7 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
 
     @Override
     public boolean addToGoggleTooltip(final List<Component> tooltip, final boolean isPlayerSneaking) {
-        if (this.getConnector() == null) {
+        if (this.level == null || !this.getBlockState().canSurvive(this.level, this.worldPosition)) {
             return false;
         }
         HoseGoggles.addFlowLines(tooltip, this.flow);
