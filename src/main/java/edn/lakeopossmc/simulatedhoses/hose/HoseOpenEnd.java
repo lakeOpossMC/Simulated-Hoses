@@ -1,6 +1,8 @@
 package edn.lakeopossmc.simulatedhoses.hose;
 
 import com.simibubi.create.content.fluids.OpenEndedPipe;
+import com.simibubi.create.foundation.fluid.FluidHelper;
+import com.simibubi.create.infrastructure.config.AllConfigs;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
@@ -13,12 +15,16 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
+
+import java.util.ArrayDeque;
 
 // --- AN OPEN HOSE END --- //
 public final class HoseOpenEnd {
@@ -34,6 +40,8 @@ public final class HoseOpenEnd {
 
     private final PipeSlot intake = new PipeSlot(false);
     private final PipeSlot spill = new PipeSlot(true);
+    private final BottomlessScan intakeScan = new BottomlessScan();
+    private final BottomlessScan spillScan = new BottomlessScan();
 
     HoseOpenEnd(final HoseEndpoint owner, final HosePortHandler port) {
         this.owner = owner;
@@ -257,6 +265,136 @@ public final class HoseOpenEnd {
     }
     //#endregion
 
+    //#region // --- BOTTOMLESS SUPPLIES --- //
+    private static final int SEARCHED_PER_TICK = 1024;
+    private static final int REVALIDATE_TICKS_MIN = 160;
+
+    // * The bottomless fluid at the sampled cell, or null if it isn't one (or the search hasn't finished yet)
+    @Nullable
+    private static Fluid bottomless(final Level level, final Sample sample, final BottomlessScan scan) {
+        if (!sample.submerged() || !level.isLoaded(sample.cell())) {
+            return null;
+        }
+        final FluidState state = level.getFluidState(sample.cell());
+        if (state.isEmpty()) {
+            return null;
+        }
+        final Fluid fluid = FluidHelper.convertToStill(state.getType());
+        return scan.isBottomless(level, sample.cell(), fluid) ? fluid : null;
+    }
+
+    private static final class BottomlessScan {
+        @Nullable
+        private BlockPos root;
+        @Nullable
+        private Fluid fluid;
+        private final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
+        private final LongOpenHashSet visited = new LongOpenHashSet();
+        private int found;
+        private boolean bottomless;
+        private int revalidateIn;
+        private long tick = -1;
+
+        private static int maxBlocks() {
+            return AllConfigs.server().fluids.hosePulleyBlockThreshold.get();
+        }
+
+        private static boolean allowed(final Fluid fluid) {
+            return maxBlocks() != -1 && AllConfigs.server().fluids.bottomlessFluidMode.get().test(fluid);
+        }
+
+        private boolean isBottomless(final Level level, final BlockPos cell, final Fluid fluid) {
+            if (!allowed(fluid)) {
+                this.clear();
+                return false;
+            }
+            final long now = level.getGameTime();
+            if (now != this.tick) {
+                this.tick = now;
+                this.step(level, cell, fluid);
+            }
+            return this.bottomless && fluid.isSame(this.fluid);
+        }
+
+        private void step(final Level level, final BlockPos cell, final Fluid fluid) {
+            final int range = AllConfigs.server().fluids.hosePulleyRange.get();
+            if (this.root == null || this.fluid == null || !fluid.isSame(this.fluid)) {
+                this.restart(cell, fluid, false);
+            } else if (!cell.equals(this.root)) {
+                if (this.bottomless && cell.distSqr(this.root) <= (double) range * range) {
+                    this.root = cell.immutable();
+                } else {
+                    this.restart(cell, fluid, false);
+                }
+            }
+
+            if (this.frontier.isEmpty()) {
+                if (--this.revalidateIn <= 0) {
+                    this.restart(cell, fluid, this.bottomless);
+                }
+                return;
+            }
+
+            final int maxBlocks = maxBlocks();
+            final double rangeSq = (double) range * range;
+            for (int i = 0; i < SEARCHED_PER_TICK && !this.frontier.isEmpty(); i++) {
+                final BlockPos pos = this.frontier.poll();
+                for (final Direction side : Direction.values()) {
+                    final BlockPos next = pos.relative(side);
+                    if (next.distSqr(this.root) > rangeSq || !this.visited.add(next.asLong())) {
+                        continue;
+                    }
+                    if (!level.isLoaded(next)) {
+                        // * Can't see the whole body, so don't trust it
+                        this.finish(false);
+                        return;
+                    }
+                    final FluidState state = level.getFluidState(next);
+                    if (state.isEmpty() || !FluidHelper.convertToStill(state.getType()).isSame(this.fluid)) {
+                        continue;
+                    }
+                    this.frontier.add(next);
+                    if (++this.found >= maxBlocks) {
+                        this.finish(true);
+                        return;
+                    }
+                }
+            }
+            if (this.frontier.isEmpty()) {
+                this.finish(false);
+            }
+        }
+
+        // * keepResult carries the old answer through a recheck, so a bottomless supply doesn't stutter while it's confirmed again
+        private void restart(final BlockPos cell, final Fluid fluid, final boolean keepResult) {
+            this.root = cell.immutable();
+            this.fluid = fluid;
+            this.frontier.clear();
+            this.visited.clear();
+            this.frontier.add(this.root);
+            this.visited.add(this.root.asLong());
+            this.found = 1;
+            this.bottomless = keepResult;
+        }
+
+        private void finish(final boolean bottomless) {
+            this.bottomless = bottomless;
+            this.frontier.clear();
+            this.visited.clear();
+            final int timer = Math.max(REVALIDATE_TICKS_MIN, maxBlocks() / SEARCHED_PER_TICK + 1);
+            this.revalidateIn = bottomless ? timer * 2 : timer;
+        }
+
+        private void clear() {
+            this.root = null;
+            this.fluid = null;
+            this.frontier.clear();
+            this.visited.clear();
+            this.bottomless = false;
+        }
+    }
+    //#endregion
+
     private final class Handler implements IFluidHandler {
         @Override
         public int getTanks() {
@@ -292,6 +430,12 @@ public final class HoseOpenEnd {
                 return 0;
             }
             HoseOpenEnd.this.port.markSprayed(resource);
+            if (AllConfigs.server().fluids.fillInfinite.get()) {
+                final Fluid body = bottomless(level, HoseOpenEnd.this.spill.sample(level), HoseOpenEnd.this.spillScan);
+                if (body != null && body.isSame(resource.getFluid())) {
+                    return resource.getAmount();
+                }
+            }
             return HoseOpenEnd.this.spill.pipe(level).fill(resource, action);
         }
 
@@ -312,6 +456,11 @@ public final class HoseOpenEnd {
             final Level level = HoseOpenEnd.this.level();
             if (level == null || level.isClientSide || maxDrain <= 0) {
                 return FluidStack.EMPTY;
+            }
+            final Fluid body = bottomless(level, HoseOpenEnd.this.intake.sample(level), HoseOpenEnd.this.intakeScan);
+            if (body != null && HoseOpenEnd.this.intake.held().isEmpty()) {
+                final FluidStack supplied = new FluidStack(body, maxDrain);
+                return wanted.isEmpty() || FluidStack.isSameFluidSameComponents(wanted, supplied) ? supplied : FluidStack.EMPTY;
             }
             final IFluidHandler pipe = HoseOpenEnd.this.intake.pipe(level);
             int amount = maxDrain;
