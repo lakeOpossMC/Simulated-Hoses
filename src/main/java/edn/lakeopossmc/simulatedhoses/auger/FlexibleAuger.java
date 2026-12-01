@@ -30,6 +30,7 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -157,6 +158,15 @@ public final class FlexibleAuger {
         if (this.end.equals(from)) {
             this.end = to.immutable();
         }
+    }
+
+    @Nullable
+    public BoxPhysicsObject segmentBody(final int segment) {
+        return segment >= 0 && segment < this.boxes.size() && this.boxes.get(segment).isActive() ? this.boxes.get(segment) : null;
+    }
+
+    public Vector3d segmentCenter(final int segment, final Vector3d dest) {
+        return FlexibleAugerShape.position(this.poses, Mth.clamp(segment, 0, this.segments - 1), dest);
     }
 
     public Vec3 middle() {

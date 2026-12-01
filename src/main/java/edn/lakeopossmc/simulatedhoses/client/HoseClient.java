@@ -66,6 +66,8 @@ public final class HoseClient {
             DyeFluidsClient.setRenderLayers();
             grab = new HoseGrabClientHandler();
             SimClickInteractions.register(grab);
+            // * Or anywhere along a hose or flexible auger
+            SimClickInteractions.register(new LineGrabClientHandler());
         }));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> HoseCouplerClientHandler.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PlantFoodCoating.clientTick());
@@ -84,6 +86,7 @@ public final class HoseClient {
             BacktankHoseRenderer.clientReset();
             StowedSoakers.clientReset();
             FlexibleAugerRenderer.clientReset();
+            LineGrabClientHandler.clientReset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
         FlexibleAugerClientHandler.register(modEventBus);

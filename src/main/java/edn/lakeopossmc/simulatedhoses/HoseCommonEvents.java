@@ -8,6 +8,7 @@ import edn.lakeopossmc.simulatedhoses.blocks.FluidQuickConnectBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticHoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
+import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.items.SuperSoakerItem;
 import net.minecraft.server.level.ServerLevel;
@@ -60,6 +61,7 @@ public final class HoseCommonEvents {
         MagneticAugerConnectorBlockEntity.MAGNETS.physicsTick(timeStep, physicsSystem.getLevel());
         MagneticAugerConnectorBlockEntity.physicsTick(physicsSystem);
         HoseGrabHandler.physicsTick(physicsSystem);
+        LineGrabHandler.physicsTick(physicsSystem, timeStep);
         FluidQuickConnectBlockEntity.physicsTick(physicsSystem);
         ConnectorDocking.physicsTick(physicsSystem);
         PortPairing.physicsTick(physicsSystem);

@@ -656,7 +656,7 @@ public final class FlexibleAugerRenderer {
     }
 
     //#region // --- AIMING --- //
-    public record Hit(UUID id, int segment) {
+    public record Hit(UUID id, int segment, int index, double distanceSquared) {
         public boolean onKnot() {
             return this.segment < 0;
         }
@@ -690,7 +690,7 @@ public final class FlexibleAugerRenderer {
                     final double distance = clip.get().distanceToSqr(start);
                     if (distance < best) {
                         best = distance;
-                        hit = new Hit(entry.getKey(), Math.abs(clip.get().y) <= FlexibleAugerShape.SEGMENT_HALF_LENGTH ? i : -1);
+                        hit = new Hit(entry.getKey(), Math.abs(clip.get().y) <= FlexibleAugerShape.SEGMENT_HALF_LENGTH ? i : -1, i, distance);
                     }
                 }
             }

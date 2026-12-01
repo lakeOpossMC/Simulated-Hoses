@@ -68,6 +68,7 @@ public final class HoseStrandRenderer {
         if (!holder.ownsRope() || strand == null) {
             return;
         }
+        LineGrabClientHandler.noteHose(strand, ownerPos);
 
         final List<ClientRopePoint> points = strand.getPoints();
         if (points.size() <= 1) {

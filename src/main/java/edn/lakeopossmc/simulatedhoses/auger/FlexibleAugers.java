@@ -59,6 +59,11 @@ public final class FlexibleAugers extends SavedData {
 
     //#region // --- ADDING AND REMOVING --- //
     @Nullable
+    public FlexibleAuger byId(final UUID id) {
+        return this.augers.get(id);
+    }
+
+    @Nullable
     public FlexibleAuger at(final BlockPos pos) {
         for (final FlexibleAuger auger : this.augers.values()) {
             if (auger.uses(pos)) {

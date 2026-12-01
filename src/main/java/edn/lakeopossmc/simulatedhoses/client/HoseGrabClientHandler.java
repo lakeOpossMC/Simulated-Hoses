@@ -7,6 +7,7 @@ import dev.simulated_team.simulated.index.SimKeys;
 import dev.simulated_team.simulated.service.SimConfigService;
 import dev.simulated_team.simulated.util.click_interactions.InteractCallback;
 import dev.simulated_team.simulated.util.hold_interaction.BlockHoldInteraction;
+import dev.simulated_team.simulated.util.hold_interaction.HoldInteractionManager;
 import edn.lakeopossmc.simulatedhoses.blocks.PressureNozzleBlockEntity;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabPacket;
@@ -48,14 +49,20 @@ public class HoseGrabClientHandler extends BlockHoldInteraction {
     private boolean attackHeld;
     private int nozzleHeldTicks;
     private boolean trigger;
+    private boolean waitForRelease;
 
     @Override
     public void clientTick(final Level level, final LocalPlayer player) {
-        if (this.isActive()) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (HoldInteractionManager.isActive()) {
+            this.waitForRelease = true;
             return;
         }
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (!minecraft.options.keyUse.isDown() || player.isShiftKeyDown() || player.isUsingItem() || minecraft.screen != null) {
+        if (!minecraft.options.keyUse.isDown()) {
+            this.waitForRelease = false;
+            return;
+        }
+        if (this.waitForRelease || player.isShiftKeyDown() || player.isUsingItem() || minecraft.screen != null) {
             return;
         }
         if (getHandOrNull(player) == null) {

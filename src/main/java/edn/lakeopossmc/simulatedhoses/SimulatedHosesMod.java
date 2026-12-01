@@ -28,6 +28,8 @@ import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodSounds;
 import edn.lakeopossmc.simulatedhoses.hose.HoseCarryPose;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabPacket;
+import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
+import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -68,6 +70,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(HoseCommonEvents::registerCapabilities);
         modEventBus.addListener(HoseGrabPacket::register);
+        modEventBus.addListener(LineGrabPacket::register);
         modEventBus.addListener(PlantFoodCoating::registerPacket);
         modEventBus.addListener(HoseCarryPose::registerPacket);
         modEventBus.addListener(StowedSoakers::registerPacket);
@@ -76,6 +79,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(FlexibleAugerBreakPacket::register);
         modEventBus.addListener(FluidBacktanks::fillCreativeBacktanks);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> HoseGrabHandler.serverTick());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> LineGrabHandler.serverTick());
         NeoForge.EVENT_BUS.addListener(HoseFeedback::onServerTick);
 
         NeoForge.EVENT_BUS.addListener(HoseCommonEvents::onLevelTick);
