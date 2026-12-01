@@ -30,6 +30,8 @@ import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabPacket;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
+import edn.lakeopossmc.simulatedhoses.blocks.ConnectorSelfAssembly;
+import edn.lakeopossmc.simulatedhoses.blocks.SelfAssemblyKeyPacket;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -71,6 +73,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(HoseCommonEvents::registerCapabilities);
         modEventBus.addListener(HoseGrabPacket::register);
         modEventBus.addListener(LineGrabPacket::register);
+        modEventBus.addListener(SelfAssemblyKeyPacket::register);
         modEventBus.addListener(PlantFoodCoating::registerPacket);
         modEventBus.addListener(HoseCarryPose::registerPacket);
         modEventBus.addListener(StowedSoakers::registerPacket);
@@ -100,6 +103,7 @@ public class SimulatedHosesMod {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> StowedSoakers.forget(event));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> StowedSoakers.forget(event));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> StowedSoakers.forget(event));
+        NeoForge.EVENT_BUS.addListener(ConnectorSelfAssembly::forget);
         SableEventPlatform.INSTANCE.onPhysicsTick(HoseCommonEvents::onPhysicsTick);
 
         if (dist.isClient()) {

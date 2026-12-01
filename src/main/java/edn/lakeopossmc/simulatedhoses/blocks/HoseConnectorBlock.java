@@ -83,7 +83,7 @@ public class HoseConnectorBlock extends AbstractDirectionalAxisBlock implements 
     public void setPlacedBy(final Level level, final BlockPos pos, final BlockState state, @Nullable final LivingEntity placer, final ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level instanceof final ServerLevel serverLevel) {
-            ConnectorSelfAssembly.queue(serverLevel, pos);
+            ConnectorSelfAssembly.queue(serverLevel, pos, placer);
         }
     }
 

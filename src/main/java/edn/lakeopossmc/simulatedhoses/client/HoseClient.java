@@ -70,6 +70,7 @@ public final class HoseClient {
             SimClickInteractions.register(new LineGrabClientHandler());
         }));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> HoseCouplerClientHandler.tick());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> SelfAssemblyKeyClient.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PlantFoodCoating.clientTick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PlantFoodDrips.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> SuperSoakerClient.tick());
@@ -87,6 +88,7 @@ public final class HoseClient {
             StowedSoakers.clientReset();
             FlexibleAugerRenderer.clientReset();
             LineGrabClientHandler.clientReset();
+            SelfAssemblyKeyClient.reset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
         FlexibleAugerClientHandler.register(modEventBus);

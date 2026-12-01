@@ -53,7 +53,7 @@ public class FlexibleAugerConnectorBlock extends DirectionalKineticBlock impleme
                     && level.getBlockEntity(pos.relative(connector.getFlangeDirection())) instanceof final FlexibleAugerPortBlockEntity port) {
                 port.getDocking().offer(connector);
             }
-            ConnectorSelfAssembly.queue(serverLevel, pos);
+            ConnectorSelfAssembly.queue(serverLevel, pos, placer);
         }
     }
 
