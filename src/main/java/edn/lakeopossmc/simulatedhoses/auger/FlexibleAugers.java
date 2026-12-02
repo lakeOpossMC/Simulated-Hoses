@@ -281,7 +281,7 @@ public final class FlexibleAugers extends SavedData {
                 auger.unbuild();
                 continue;
             }
-            if (auger.isTorn()) {
+            if (auger.tearsApart()) {
                 broken.add(auger);
                 continue;
             }

@@ -65,7 +65,9 @@ public final class FlexibleAuger {
     private static final double SPIN_DRAG = 1.5;
     private static final double MAX_END_DRIFT = 1.5;
     private static final double OBSTRUCTION_MARGIN = 0.15;
-    private static final double TORN_GAP = 0.75;
+    private static final double TORN_GAP = 2.00;
+    private static final int TEAR_TICKS = 20;
+    private static final double INSTANT_TEAR_GAP = 4.0;
     //#endregion
 
     private static final Vector3dc HALF_EXTENTS = new Vector3d(
@@ -86,6 +88,7 @@ public final class FlexibleAuger {
     private final List<BoxPhysicsObject> boxes = new ArrayList<>();
     private final List<GenericConstraintHandle> joints = new ArrayList<>();
     final Vector3d startAnchor = new Vector3d();
+    private int strained;
     final Vector3d endAnchor = new Vector3d();
     final Vector3d startFacing = new Vector3d(0.0, 1.0, 0.0);
     final Vector3d endFacing = new Vector3d(0.0, 1.0, 0.0);
@@ -128,18 +131,29 @@ public final class FlexibleAuger {
         };
     }
 
-    boolean isTorn() {
-        final double limit = FlexibleAugerShape.KNOT_LENGTH + TORN_GAP;
+    private double widestGap() {
+        double widest = 0.0;
         final Vector3d reached = new Vector3d(this.startAnchor);
         final Vector3d start = new Vector3d();
         for (int i = 0; i < this.segments; i++) {
             FlexibleAugerShape.segmentEnd(this.poses, i, -1, start);
-            if (reached.distance(start) > limit) {
-                return true;
-            }
+            widest = Math.max(widest, reached.distance(start));
             FlexibleAugerShape.segmentEnd(this.poses, i, 1, reached);
         }
-        return reached.distance(this.endAnchor) > limit;
+        return Math.max(widest, reached.distance(this.endAnchor)) - FlexibleAugerShape.KNOT_LENGTH;
+    }
+
+    boolean isTorn() {
+        return this.widestGap() > TORN_GAP;
+    }
+
+    boolean tearsApart() {
+        final double gap = this.widestGap();
+        if (gap > INSTANT_TEAR_GAP) {
+            return true;
+        }
+        this.strained = gap > TORN_GAP ? this.strained + 1 : 0;
+        return this.strained >= TEAR_TICKS;
     }
 
     public boolean isBuilt() {
@@ -226,8 +240,10 @@ public final class FlexibleAuger {
 
         final Vector3d firstEnd = FlexibleAugerShape.segmentEnd(this.poses, 0, -1, new Vector3d());
         final Vector3d lastEnd = FlexibleAugerShape.segmentEnd(this.poses, this.segments - 1, 1, new Vector3d());
+        this.refreshAnchors(a, b);
         if (firstEnd.distance(a.world) > MAX_END_DRIFT + FlexibleAugerShape.END_REACH
-                || lastEnd.distance(b.world) > MAX_END_DRIFT + FlexibleAugerShape.END_REACH) {
+                || lastEnd.distance(b.world) > MAX_END_DRIFT + FlexibleAugerShape.END_REACH
+                || this.isTorn()) {
             FlexibleAugerShape.layOut(a.world, a.worldFacing, b.world, b.worldFacing, this.segments, this.poses, obstruction(level));
         }
 
@@ -262,6 +278,7 @@ public final class FlexibleAuger {
             return false;
         }
         this.refreshAnchors(a, b);
+        this.strained = 0;
         return true;
     }
 
