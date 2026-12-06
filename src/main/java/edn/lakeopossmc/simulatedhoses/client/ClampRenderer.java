@@ -85,7 +85,7 @@ public final class ClampRenderer {
         }
     }
 
-    public record Clamped(List<Vector3d> positions, Quaternionf[] segments, Quaternionf[] knots) {
+    public record Clamped(List<Vector3d> positions, Quaternionf[] knots) {
     }
 
     public static Clamped clampedPositions(final Level level, final HoseHolderBehavior holder, final ClientRopeStrand strand, final float partialTick) {
@@ -95,10 +95,9 @@ public final class ClampRenderer {
             positions.add(point.renderPos(partialTick, new Vector3d()));
         }
         final int count = positions.size();
-        final Quaternionf[] segments = new Quaternionf[count];
         final Quaternionf[] knots = new Quaternionf[count];
         if (holder.getClamps().isEmpty() || !strand.getUuid().equals(holder.getClampedStrand())) {
-            return new Clamped(positions, segments, knots);
+            return new Clamped(positions, knots);
         }
         for (final HoseClamp clamp : holder.getClamps()) {
             final int segment = clamp.segment(count);
@@ -109,11 +108,10 @@ public final class ClampRenderer {
             positions.get(segment).set(placed.cushion(clamp.flipped));
             positions.get(segment + 1).set(placed.cushion(!clamp.flipped));
             final Quaternionf square = new Quaternionf(placed.orientation());
-            segments[segment] = clamp.flipped ? new Quaternionf(square).rotateX((float) Math.PI) : square;
             knots[segment] = square;
             knots[segment + 1] = square;
         }
-        return new Clamped(positions, segments, knots);
+        return new Clamped(positions, knots);
     }
 
     //#region // --- PICKING --- //
