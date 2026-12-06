@@ -148,21 +148,20 @@ public class SuperSoakerItem extends Item implements CustomArmPoseItem {
 
     // * Everything a pressure nozzle's jet does where it lands
     private static void spray(final ServerLevel level, final LivingEntity shooter, final InteractionHand hand, final FluidStack drained) {
-        final NozzleJet.Impact impact = NozzleJet.trace(level, aim(shooter, hand), FRACTION, shooter);
-        if (impact == null) {
-            return;
-        }
         final FluidStack fluid = drained.copyWithAmount(1);
         final int flow = drained.getAmount();
         final Player player = shooter instanceof final Player p ? p : null;
         final Progress progress = PROGRESS.computeIfAbsent(shooter, s -> new Progress[]{new Progress(), new Progress()})[hand.ordinal()];
-        NozzleSprayEffects.apply(level, impact, fluid);
-        NozzleSprayEffects.push(impact, PUSH);
-        NozzleProcessing.apply(level, impact, fluid, flow, progress.spout);
-        NozzleClouds.apply(level, impact, fluid, flow, player, progress.clouds);
-        NozzleConsumingEffects.apply(level, impact, fluid, flow, progress.consuming);
-        NozzleGrowth.apply(level, impact, fluid, flow, player, progress.growth);
-        NozzleDyeing.apply(level, impact, fluid, FLOW);
+        // * Applied when the jet lands
+        NozzleJet.launch(level, aim(shooter, hand), FRACTION, shooter, impact -> {
+            NozzleSprayEffects.apply(level, impact, fluid);
+            NozzleSprayEffects.push(impact, PUSH);
+            NozzleProcessing.apply(level, impact, fluid, flow, progress.spout);
+            NozzleClouds.apply(level, impact, fluid, flow, player, progress.clouds);
+            NozzleConsumingEffects.apply(level, impact, fluid, flow, progress.consuming);
+            NozzleGrowth.apply(level, impact, fluid, flow, player, progress.growth);
+            NozzleDyeing.apply(level, impact, fluid, FLOW);
+        });
     }
 
     // * From the end of the barrel, converging on the crosshair

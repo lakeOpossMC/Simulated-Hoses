@@ -10,6 +10,7 @@ import edn.lakeopossmc.simulatedhoses.blocks.MagneticHoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.clamp.HoseClamps;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
+import edn.lakeopossmc.simulatedhoses.hose.NozzleJet;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.items.SuperSoakerItem;
 import net.minecraft.server.level.ServerLevel;
@@ -50,6 +51,7 @@ public final class HoseCommonEvents {
 
     // * Drops dead magnet pairs and checks live ones for coupling
     public static void onLevelTick(final LevelTickEvent.Post event) {
+        NozzleJet.tickFlights(event.getLevel());
         if (event.getLevel() instanceof final ServerLevel level) {
             MagneticHoseConnectorBlockEntity.MAGNETS.tick(level);
             MagneticAugerConnectorBlockEntity.MAGNETS.tick(level);

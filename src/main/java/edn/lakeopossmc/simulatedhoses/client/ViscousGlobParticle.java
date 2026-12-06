@@ -12,6 +12,7 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -19,6 +20,7 @@ import org.joml.Vector3f;
 
 // --- A GLOB OF THICK FLUID --- //
 public class ViscousGlobParticle extends TextureSheetParticle {
+    private static final int SHED_LIFETIME = 40;
     private static final float NOZZLE_SIZE = 0.08F;
     private static final float GROW_TICKS = 4.0F;
     private static final float SIZE_SPREAD = 0.3F;
@@ -91,6 +93,16 @@ public class ViscousGlobParticle extends TextureSheetParticle {
     }
 
     // * Starts as thin as the nozzle and swells into a glob over its first few ticks
+    private boolean jet;
+    @Nullable
+    private Entity jetIgnored;
+
+    public ViscousGlobParticle jet(@Nullable final Entity ignored) {
+        this.jet = true;
+        this.jetIgnored = ignored;
+        return this;
+    }
+
     public ViscousGlobParticle squeezed() {
         this.startSize = Math.min(NOZZLE_SIZE, this.quadSize);
         this.growTicks = GROW_TICKS;
@@ -166,7 +178,12 @@ public class ViscousGlobParticle extends TextureSheetParticle {
         if (surface != null) {
             this.setPos(surface.x, surface.y, surface.z);
         }
-        final boolean collided = surface != null
+        final Vec3 struck = this.jet && !this.removed
+                ? NozzleJet.entityPoint(this.level, new Vec3(this.xo, this.yo, this.zo), new Vec3(this.x, this.y, this.z), this.jetIgnored) : null;
+        if (struck != null) {
+            this.setPos(struck.x, struck.y, struck.z);
+        }
+        final boolean collided = struck != null || surface != null
                 || this.onGround
                 || (vx != 0.0 && this.xd == 0.0)
                 || (vz != 0.0 && this.zd == 0.0)
@@ -187,7 +204,7 @@ public class ViscousGlobParticle extends TextureSheetParticle {
                 this.xd * keep + (this.random.nextDouble() - 0.5) * 2.0 * SHED_DRIFT,
                 this.yd * keep + (this.random.nextDouble() - 0.5) * 2.0 * SHED_DRIFT,
                 this.zd * keep + (this.random.nextDouble() - 0.5) * 2.0 * SHED_DRIFT,
-                Math.max(4, this.lifetime - this.age), this.rgb, size, -1.0F, this.effect, this.emissive));
+                Math.max(4, Math.min(SHED_LIFETIME, this.lifetime - this.age)), this.rgb, size, -1.0F, this.effect, this.emissive));
     }
 
     private void splat() {

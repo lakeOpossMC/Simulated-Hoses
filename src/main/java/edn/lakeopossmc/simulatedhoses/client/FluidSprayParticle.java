@@ -3,13 +3,14 @@ package edn.lakeopossmc.simulatedhoses.client;
 import edn.lakeopossmc.simulatedhoses.hose.NozzleJet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // --- A CLUMP OF RUSHING FLUID --- //
@@ -65,6 +66,7 @@ public class FluidSprayParticle extends TextureSheetParticle {
         this.yd = vy;
         this.zd = vz;
         this.lifetime = Math.max(1, lifetime);
+        this.shapeLifetime = this.lifetime;
         this.kind = kind;
         this.emissive = emissive;
         this.gravity = kind == Kind.CORE ? (float) (NozzleJet.GRAVITY / 0.04) * kind.gravity : kind.gravity;
@@ -84,6 +86,20 @@ public class FluidSprayParticle extends TextureSheetParticle {
         this.pickSprite();
     }
 
+    private int shapeLifetime;
+    private boolean flying;
+    private boolean jet;
+    @Nullable
+    private Entity jetIgnored;
+
+    public FluidSprayParticle flying(@Nullable final Entity ignored) {
+        this.flying = true;
+        this.jet = true;
+        this.jetIgnored = ignored;
+        this.lifetime = NozzleJet.MAX_FLIGHT_TICKS;
+        return this;
+    }
+
     public static boolean ready() {
         return SprayEffects.builtin("default") != null;
     }
@@ -94,7 +110,7 @@ public class FluidSprayParticle extends TextureSheetParticle {
         }
         final int frames = this.effect.shapes();
         final int first = Math.min(frames - 1, this.kind.firstFrame * frames / FRAME_STEPS);
-        final float life = Mth.clamp((float) this.age / this.lifetime, 0.0F, 1.0F);
+        final float life = Mth.clamp((float) this.age / this.shapeLifetime, 0.0F, 1.0F);
         this.setSprite(this.effect.body(Math.min(frames - 1, first + (int) (life * (frames - first)))));
     }
 
@@ -105,7 +121,7 @@ public class FluidSprayParticle extends TextureSheetParticle {
             final float t = age / GROW_TICKS;
             return Mth.lerp(1.0F - (1.0F - t) * (1.0F - t), this.startSize, this.quadSize);
         }
-        return Mth.lerp(Mth.clamp((age - GROW_TICKS) / Math.max(1.0F, this.lifetime - GROW_TICKS), 0.0F, 1.0F), this.quadSize, this.endSize);
+        return Mth.lerp(Mth.clamp((age - GROW_TICKS) / Math.max(1.0F, this.shapeLifetime - GROW_TICKS), 0.0F, 1.0F), this.quadSize, this.endSize);
     }
 
     @Override
@@ -121,14 +137,19 @@ public class FluidSprayParticle extends TextureSheetParticle {
         }
         this.pickSprite();
         final float life = (float) this.age / this.lifetime;
-        this.alpha = life <= FADE_FROM ? this.kind.alpha : this.kind.alpha * (1.0F - (life - FADE_FROM) / (1.0F - FADE_FROM));
+        this.alpha = this.flying || life <= FADE_FROM ? this.kind.alpha : this.kind.alpha * (1.0F - (life - FADE_FROM) / (1.0F - FADE_FROM));
 
         // * Splashes on the surface of a fluid as it would on the ground
         final Vec3 surface = FluidSurface.entered(this.level, this.xo, this.yo, this.zo, this.x, this.y, this.z);
         if (surface != null) {
             this.setPos(surface.x, surface.y, surface.z);
         }
-        final boolean collided = surface != null
+        final Vec3 struck = this.jet && !this.removed
+                ? NozzleJet.entityPoint(this.level, new Vec3(this.xo, this.yo, this.zo), new Vec3(this.x, this.y, this.z), this.jetIgnored) : null;
+        if (struck != null) {
+            this.setPos(struck.x, struck.y, struck.z);
+        }
+        final boolean collided = struck != null || surface != null
                 || this.onGround
                 || (vx != 0.0 && this.xd == 0.0)
                 || (vz != 0.0 && this.zd == 0.0)
@@ -137,7 +158,7 @@ public class FluidSprayParticle extends TextureSheetParticle {
             return;
         }
         this.remove();
-        if (this.kind == Kind.CORE && this.effect != null && (surface != null || this.random.nextFloat() < this.effect.splashChance)) {
+        if (this.kind == Kind.CORE && this.effect != null && (struck != null || surface != null || this.random.nextFloat() < this.effect.splashChance)) {
             this.splash();
         }
     }

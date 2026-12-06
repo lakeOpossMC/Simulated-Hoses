@@ -8,6 +8,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -38,6 +40,11 @@ public final class NozzleSpray {
     }
 
     public static void tick(final Level level, final NozzleJet.Aim aim, final FluidStack fluid, final int flow, final float fullFlow) {
+        tick(level, aim, fluid, flow, fullFlow, null);
+    }
+
+    public static void tick(final Level level, final NozzleJet.Aim aim, final FluidStack fluid, final int flow, final float fullFlow,
+                            @Nullable final Entity ignored) {
         if (fluid.isEmpty() || flow <= 0 || !(level instanceof final ClientLevel clientLevel)) {
             return;
         }
@@ -50,10 +57,10 @@ public final class NozzleSpray {
         final SprayEffect effect = SprayEffects.of(fluid);
         if (effect != null) {
             switch (effect.style) {
-                case SPRAY -> clumps(clientLevel, aim, fluid, effect, fraction, speed, lifetime);
-                case GLOB -> globs(clientLevel, aim, fluid, effect, fraction, speed, lifetime);
-                case MOLTEN -> magma(clientLevel, aim, fluid, effect, fraction, speed, lifetime);
-                case VISCOUS -> viscous(clientLevel, aim, fluid, effect, fraction, speed, lifetime);
+                case SPRAY -> clumps(clientLevel, aim, fluid, effect, fraction, speed, lifetime, ignored);
+                case GLOB -> globs(clientLevel, aim, fluid, effect, fraction, speed, lifetime, ignored);
+                case MOLTEN -> magma(clientLevel, aim, fluid, effect, fraction, speed, lifetime, ignored);
+                case VISCOUS -> viscous(clientLevel, aim, fluid, effect, fraction, speed, lifetime, ignored);
             }
             return;
         }
@@ -65,7 +72,7 @@ public final class NozzleSpray {
             final Vec3 velocity = spread(aim, random, particleSpeed, SPREAD);
             final Vec3 at = from(aim, random).add(velocity.scale(random.nextDouble()));
             Minecraft.getInstance().particleEngine.add(new NozzleJetParticle(clientLevel, fluid, at.x, at.y, at.z,
-                    velocity.x, velocity.y, velocity.z, lifetime + random.nextInt(3)));
+                    velocity.x, velocity.y, velocity.z, NozzleJet.MAX_FLIGHT_TICKS, ignored));
         }
     }
 
@@ -78,7 +85,7 @@ public final class NozzleSpray {
     }
 
     private static void clumps(final ClientLevel level, final NozzleJet.Aim aim, final FluidStack fluid, final SprayEffect effect,
-                               final double fraction, final double speed, final int lifetime) {
+                               final double fraction, final double speed, final int lifetime, @Nullable final Entity ignored) {
         final RandomSource random = level.random;
         final int rgb = effect.color(fluid);
         final boolean glows = effect.emissive(fluid);
@@ -91,7 +98,7 @@ public final class NozzleSpray {
             final Vec3 at = from(aim, random).add(velocity.scale(random.nextDouble()));
             Minecraft.getInstance().particleEngine.add(new FluidSprayParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z,
                     lifetime + random.nextInt(3), rgb, size * (0.85F + random.nextFloat() * 0.3F), FluidSprayParticle.Kind.CORE, glows,
-                    effect));
+                    effect).flying(ignored));
         }
 
         // * Only a strong jet throws off mist
@@ -107,7 +114,7 @@ public final class NozzleSpray {
     }
 
     private static void globs(final ClientLevel level, final NozzleJet.Aim aim, final FluidStack fluid, final SprayEffect effect,
-                              final double fraction, final double speed, final int lifetime) {
+                              final double fraction, final double speed, final int lifetime, @Nullable final Entity ignored) {
         final RandomSource random = level.random;
         final int rgb = effect.color(fluid);
         final boolean glows = effect.emissive(fluid);
@@ -118,12 +125,12 @@ public final class NozzleSpray {
             final Vec3 velocity = spread(aim, random, globSpeed, SPREAD);
             final Vec3 at = from(aim, random).add(velocity.scale(random.nextDouble()));
             Minecraft.getInstance().particleEngine.add(new PaintGlobParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z,
-                    lifetime + random.nextInt(3), rgb, size, (float) fraction, effect, glows).squeezed());
+                    NozzleJet.MAX_FLIGHT_TICKS, rgb, size, (float) fraction, effect, glows).squeezed().jet(ignored));
         }
     }
 
     private static void magma(final ClientLevel level, final NozzleJet.Aim aim, final FluidStack fluid, final SprayEffect effect,
-                              final double fraction, final double speed, final int lifetime) {
+                              final double fraction, final double speed, final int lifetime, @Nullable final Entity ignored) {
         final RandomSource random = level.random;
         final int[] palette = effect.palette(fluid);
         final boolean glows = effect.emissive(fluid);
@@ -134,12 +141,12 @@ public final class NozzleSpray {
             final Vec3 velocity = spread(aim, random, globSpeed, SPREAD);
             final Vec3 at = from(aim, random).add(velocity.scale(random.nextDouble()));
             Minecraft.getInstance().particleEngine.add(new MagmaGlobParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z,
-                    lifetime + random.nextInt(3), palette, size, (float) fraction, effect, glows).squeezed());
+                    NozzleJet.MAX_FLIGHT_TICKS, palette, size, (float) fraction, effect, glows).squeezed().jet(ignored));
         }
     }
 
     private static void viscous(final ClientLevel level, final NozzleJet.Aim aim, final FluidStack fluid, final SprayEffect effect,
-                                final double fraction, final double speed, final int lifetime) {
+                                final double fraction, final double speed, final int lifetime, @Nullable final Entity ignored) {
         final RandomSource random = level.random;
         final int rgb = effect.color(fluid);
         final boolean glows = effect.emissive(fluid);
@@ -150,7 +157,7 @@ public final class NozzleSpray {
             final Vec3 velocity = spread(aim, random, globSpeed, SPREAD);
             final Vec3 at = from(aim, random).add(velocity.scale(random.nextDouble()));
             Minecraft.getInstance().particleEngine.add(new ViscousGlobParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z,
-                    lifetime + random.nextInt(3), rgb, size, (float) fraction, effect, glows).squeezed());
+                    NozzleJet.MAX_FLIGHT_TICKS, rgb, size, (float) fraction, effect, glows).squeezed().jet(ignored));
         }
     }
 

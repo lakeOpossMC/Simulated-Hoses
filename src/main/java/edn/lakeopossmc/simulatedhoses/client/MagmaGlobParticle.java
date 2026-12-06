@@ -15,6 +15,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -111,6 +112,16 @@ public class MagmaGlobParticle extends TextureSheetParticle {
     }
 
     // * Starts as thin as the nozzle and swells into a glob over its first few ticks
+    private boolean jet;
+    @Nullable
+    private Entity jetIgnored;
+
+    public MagmaGlobParticle jet(@Nullable final Entity ignored) {
+        this.jet = true;
+        this.jetIgnored = ignored;
+        return this;
+    }
+
     public MagmaGlobParticle squeezed() {
         this.startSize = Math.min(NOZZLE_SIZE, this.quadSize);
         this.growTicks = GROW_TICKS;
@@ -257,7 +268,12 @@ public class MagmaGlobParticle extends TextureSheetParticle {
             this.level.addParticle(ParticleTypes.SMOKE, this.x, this.y, this.z, 0.0, 0.02, 0.0);
         }
 
-        final boolean collided = surface != null
+        final Vec3 struck = this.jet && !this.removed
+                ? NozzleJet.entityPoint(this.level, new Vec3(this.xo, this.yo, this.zo), new Vec3(this.x, this.y, this.z), this.jetIgnored) : null;
+        if (struck != null) {
+            this.setPos(struck.x, struck.y, struck.z);
+        }
+        final boolean collided = struck != null || surface != null
                 || this.onGround
                 || (vx != 0.0 && this.xd == 0.0)
                 || (vz != 0.0 && this.zd == 0.0)

@@ -17,7 +17,13 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 // --- THE PATH A PRESSURE NOZZLE'S JET TAKES --- //
 public final class NozzleJet {
@@ -28,6 +34,7 @@ public final class NozzleJet {
     private static final double MAX_SPEED = 1.25;
     private static final int MIN_TICKS = 12;
     private static final int MAX_TICKS = 45;
+    public static final int MAX_FLIGHT_TICKS = 200;
     private static final double ENTITY_MARGIN = 0.25;
 
     public static double speed(final double fraction) {
@@ -75,30 +82,83 @@ public final class NozzleJet {
     public record Impact(Vec3 point, Vec3 velocity, @Nullable BlockHitResult block, @Nullable Entity entity) {
     }
 
-    @Nullable
-    public static Impact trace(final Level level, final Aim aim, final double fraction, @Nullable final Entity ignored) {
-        Vec3 pos = aim.start();
-        Vec3 velocity = aim.direction().scale(speed(fraction));
-        final int ticks = lifetime(fraction);
-        for (int i = 0; i < ticks; i++) {
-            velocity = velocity.subtract(0.0, GRAVITY, 0.0);
-            final Vec3 next = pos.add(velocity);
-            final BlockHitResult block = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
+    //#region // --- IN FLIGHT --- //
+    private static final class Flight {
+        private Vec3 pos;
+        private Vec3 velocity;
+        private int age;
+        @Nullable
+        private final Entity ignored;
+        private final Consumer<Impact> onLanding;
+
+        private Flight(final Vec3 pos, final Vec3 velocity, @Nullable final Entity ignored, final Consumer<Impact> onLanding) {
+            this.pos = pos;
+            this.velocity = velocity;
+            this.ignored = ignored;
+            this.onLanding = onLanding;
+        }
+
+        // * Gravity, move, then drag
+        @Nullable
+        private Impact step(final Level level) {
+            this.velocity = this.velocity.subtract(0.0, GRAVITY, 0.0);
+            final Vec3 next = this.pos.add(this.velocity);
+            final BlockHitResult block = level.clip(new ClipContext(this.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
             // * Ignore starting inside something
             final boolean hitBlock = block.getType() != HitResult.Type.MISS && !block.isInside();
             final Vec3 end = hitBlock ? block.getLocation() : next;
 
-            final Impact entityHit = hitEntity(level, pos, end, velocity, ignored);
+            final Impact entityHit = hitEntity(level, this.pos, end, this.velocity, this.ignored);
             if (entityHit != null) {
                 return entityHit;
             }
             if (hitBlock) {
-                return new Impact(block.getLocation(), velocity, block, null);
+                return new Impact(block.getLocation(), this.velocity, block, null);
             }
-            pos = next;
-            velocity = velocity.scale(DRAG);
+            this.pos = next;
+            this.velocity = this.velocity.scale(DRAG);
+            this.age++;
+            return null;
         }
-        return null;
+
+        private boolean expired(final Level level) {
+            return this.age >= MAX_FLIGHT_TICKS || this.pos.y < level.getMinBuildHeight() - 16;
+        }
+    }
+
+    private static final Map<Level, List<Flight>> FLIGHTS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    public static void launch(final Level level, final Aim aim, final double fraction, @Nullable final Entity ignored, final Consumer<Impact> onLanding) {
+        FLIGHTS.computeIfAbsent(level, l -> new ArrayList<>())
+                .add(new Flight(aim.start(), aim.direction().scale(speed(fraction)), ignored, onLanding));
+    }
+
+    public static void tickFlights(final Level level) {
+        final List<Flight> flights = FLIGHTS.get(level);
+        if (flights == null || flights.isEmpty()) {
+            return;
+        }
+        final List<Flight> flying = new ArrayList<>(flights);
+        flights.clear();
+        final List<Flight> kept = new ArrayList<>(flying.size());
+        for (final Flight flight : flying) {
+            final Impact impact = flight.step(level);
+            if (impact != null) {
+                flight.onLanding.accept(impact);
+            } else if (!flight.expired(level)) {
+                kept.add(flight);
+            }
+        }
+        kept.addAll(flights);
+        flights.clear();
+        flights.addAll(kept);
+    }
+    //#endregion
+
+    @Nullable
+    public static Vec3 entityPoint(final Level level, final Vec3 from, final Vec3 to, @Nullable final Entity ignored) {
+        final Impact hit = hitEntity(level, from, to, Vec3.ZERO, ignored);
+        return hit == null ? null : hit.point();
     }
 
     @Nullable

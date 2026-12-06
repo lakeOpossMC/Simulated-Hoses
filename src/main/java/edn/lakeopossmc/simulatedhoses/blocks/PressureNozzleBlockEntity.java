@@ -49,7 +49,6 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
     private static final int MAX_INTAKE = 250;
     private static final int SYNC_INTERVAL = 10;
     private static final double TIP_FACE = 18.0 / 16.0 - 0.5;
-    private static final double JET_START = 0.5 + 1.0 / 32.0;
 
     // * Shared with the Super Soaker
     public static final float MIN_SPIN = 3.0F;
@@ -163,34 +162,38 @@ public class PressureNozzleBlockEntity extends SmartBlockEntity implements IHave
 
     private void processingParticles() {
         final double fraction = Mth.clamp(this.flow / FULL_FLOW, 0.0F, 1.0F);
-        final NozzleJet.Aim aim = NozzleJet.aim(this.level, this.worldPosition, this.getFacing(), JET_START);
-        final NozzleJet.Impact impact = NozzleJet.trace(this.level, aim, fraction, null);
-        if (impact != null) {
-            NozzleProcessing.spawnParticles(this.level, impact, this.fluid);
+        final NozzleJet.Aim aim = NozzleJet.aim(this.level, this.worldPosition, this.getFacing(), TIP_FACE);
+        final Level level = this.level;
+        final FluidStack fluid = this.fluid.copy();
+        NozzleJet.launch(level, aim, fraction, null, impact -> {
+            NozzleProcessing.spawnParticles(level, impact, fluid);
             // * Plant Food squishes where it lands too, now and then
-            if (this.fluid.is(HoseFluids.PLANT_FOOD.get()) && this.level.random.nextFloat() < LANDING_SQUISH_CHANCE) {
-                PlantFoodSounds.squishLocal(this.level, impact.point(), 0.5F + (float) fraction * 0.3F);
+            if (fluid.is(HoseFluids.PLANT_FOOD.get()) && level.random.nextFloat() < LANDING_SQUISH_CHANCE) {
+                PlantFoodSounds.squishLocal(level, impact.point(), 0.5F + (float) fraction * 0.3F);
             }
-        }
+        });
     }
 
     private void sprayAt(final ServerLevel level) {
         final double fraction = Mth.clamp(this.flow / FULL_FLOW, 0.0F, 1.0F);
-        final NozzleJet.Aim aim = NozzleJet.aim(level, this.worldPosition, this.getFacing(), JET_START);
+        final NozzleJet.Aim aim = NozzleJet.aim(level, this.worldPosition, this.getFacing(), TIP_FACE);
         Player carrier = HoseGrabHandler.getCarrier(level, this.worldPosition);
         if (carrier == null) {
             carrier = HoseGrabHandler.getCarrier(level, this.getConnectorPos());
         }
-        final NozzleJet.Impact impact = NozzleJet.trace(level, aim, fraction, carrier);
-        if (impact != null) {
-            NozzleSprayEffects.apply(level, impact, this.fluid);
+        // * Applied when the jet lands
+        final FluidStack fluid = this.fluid.copy();
+        final int flow = this.flow;
+        final Player thrower = carrier;
+        NozzleJet.launch(level, aim, fraction, carrier, impact -> {
+            NozzleSprayEffects.apply(level, impact, fluid);
             NozzleSprayEffects.push(impact, fraction);
-            NozzleProcessing.apply(level, impact, this.fluid, this.flow, this.spoutProgress);
-            NozzleClouds.apply(level, impact, this.fluid, this.flow, carrier, this.cloudProgress);
-            NozzleConsumingEffects.apply(level, impact, this.fluid, this.flow, this.consumingProgress);
-            NozzleGrowth.apply(level, impact, this.fluid, this.flow, carrier, this.growthProgress);
-            NozzleDyeing.apply(level, impact, this.fluid, this.flow);
-        }
+            NozzleProcessing.apply(level, impact, fluid, flow, this.spoutProgress);
+            NozzleClouds.apply(level, impact, fluid, flow, thrower, this.cloudProgress);
+            NozzleConsumingEffects.apply(level, impact, fluid, flow, this.consumingProgress);
+            NozzleGrowth.apply(level, impact, fluid, flow, thrower, this.growthProgress);
+            NozzleDyeing.apply(level, impact, fluid, flow);
+        });
     }
 
     //#region // --- FLOW --- //

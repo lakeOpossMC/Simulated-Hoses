@@ -191,15 +191,15 @@ public final class SuperSoakerClient {
         private void spray() {
             final Level level = this.getLevel();
             final NozzleJet.Aim aim = this.aim();
-            NozzleSpray.tick(level, aim, this.fluid, SuperSoakerItem.FLOW, PressureNozzleBlockEntity.FULL_FLOW);
+            NozzleSpray.tick(level, aim, this.fluid, SuperSoakerItem.FLOW, PressureNozzleBlockEntity.FULL_FLOW, this.soaker.player);
             NozzleSpraySound.tick(this);
-            final NozzleJet.Impact impact = NozzleJet.trace(level, aim, SuperSoakerItem.FRACTION, this.soaker.player);
-            if (impact != null) {
-                NozzleProcessing.spawnParticles(level, impact, this.fluid);
-                if (this.fluid.is(HoseFluids.PLANT_FOOD.get()) && level.random.nextFloat() < LANDING_SQUISH_CHANCE) {
+            final FluidStack fluid = this.fluid.copy();
+            NozzleJet.launch(level, aim, SuperSoakerItem.FRACTION, this.soaker.player, impact -> {
+                NozzleProcessing.spawnParticles(level, impact, fluid);
+                if (fluid.is(HoseFluids.PLANT_FOOD.get()) && level.random.nextFloat() < LANDING_SQUISH_CHANCE) {
                     PlantFoodSounds.squishLocal(level, impact.point(), 0.5F + SuperSoakerItem.FRACTION * 0.3F);
                 }
-            }
+            });
         }
 
         @Override
