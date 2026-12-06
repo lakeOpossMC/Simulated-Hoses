@@ -21,6 +21,7 @@ import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampDyePacket;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampPlacePacket;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampPose;
+import net.createmod.catnip.theme.Color;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -30,6 +31,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -52,7 +54,6 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
@@ -67,8 +68,10 @@ import java.util.UUID;
 public final class ClampPlacementClient {
     private static final double TURN_PER_PIXEL = Math.toRadians(0.5);
     private static final double PREVIEW_MARGIN = 0.05;
-    private static final int VALID_COLOR = 0x6BE06B;
-    private static final int INVALID_COLOR = 0xFF5555;
+    private static final int VALID_COLOR = 0x8BE04A;
+    private static final int OUT_OF_RANGE_COLOR = 0xE0943A;
+    private static final int INVALID_COLOR = 0xE0463A;
+    private static final int MARKER_COLOR = 0xFFFFFF;
     private static final int TARGET_LINE_COLOR = 0xFFFFFF;
 
     private record Selection(boolean auger, UUID line, int segment, BlockPos owner) {
@@ -286,7 +289,32 @@ public final class ClampPlacementClient {
         aim(minecraft, player);
         if (minecraft.screen == null) {
             showTip(minecraft, player);
+            dotLine(minecraft);
         }
+    }
+
+    private static void dotLine(final Minecraft minecraft) {
+        final Target target = selection == null ? null : target(minecraft);
+        if (target == null || minecraft.level == null) {
+            return;
+        }
+        final Vec3 marker = segmentMiddle(minecraft.level, selection.auger(), selection.line(), selection.segment(), 1.0F);
+        if (marker == null) {
+            return;
+        }
+        final Vector3d held = heldPoint(minecraft.level, target);
+        final DustParticleOptions dust = new DustParticleOptions(new Color(placementColor(minecraft, target)).asVectorF(), 1);
+        for (int i = 0; i < 4; i++) {
+            final Vec3 point = marker.lerp(new Vec3(held.x, held.y, held.z), minecraft.level.random.nextFloat());
+            minecraft.level.addParticle(dust, point.x, point.y, point.z, 0, 0, 0);
+        }
+    }
+
+    public static int markerColor() {
+        if (selection == null || Minecraft.getInstance().level == null) {
+            return MARKER_COLOR;
+        }
+        return selectionProblem(Minecraft.getInstance().level) == null ? VALID_COLOR : INVALID_COLOR;
     }
 
     @Nullable
@@ -512,19 +540,28 @@ public final class ClampPlacementClient {
         return false;
     }
 
+    private static Vector3d heldPoint(final Level level, final Target target) {
+        return ghostOrientation(level, target).transform(new Vector3d(selection.auger() ? ClampPose.AUGER_CENTER : ClampPose.HOSE_CENTER)
+                .sub(ClampPose.BACK_CENTER)).add(ghostMount(level, target));
+    }
+
     private static boolean fits(final Minecraft minecraft, final Target target) {
+        return placementColor(minecraft, target) == VALID_COLOR;
+    }
+
+    private static int placementColor(final Minecraft minecraft, final Target target) {
         if (selection == null || minecraft.level == null || selectionProblem(minecraft.level) != null) {
-            return false;
+            return INVALID_COLOR;
         }
-        final Vector3d line = ghostOrientation(minecraft.level, target).transform(new Vector3d(selection.auger() ? ClampPose.AUGER_CENTER : ClampPose.HOSE_CENTER)
-                .sub(ClampPose.BACK_CENTER)).add(ghostMount(minecraft.level, target));
+        final Vector3d line = heldPoint(minecraft.level, target);
         final LocalPlayer player = minecraft.player;
         final double reach = player == null ? 0.0 : player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK - PREVIEW_MARGIN;
         final Vec3 eye = player == null ? Vec3.ZERO : player.getEyePosition();
         if (player == null || line.distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
-            return false;
+            return OUT_OF_RANGE_COLOR;
         }
-        return selection.auger() ? reachesAuger(line) : reachesHose(minecraft.level, line);
+        final boolean reaches = selection.auger() ? reachesAuger(line) : reachesHose(minecraft.level, line);
+        return reaches ? VALID_COLOR : OUT_OF_RANGE_COLOR;
     }
 
     public static void render(final RenderLevelStageEvent event) {
@@ -537,67 +574,11 @@ public final class ClampPlacementClient {
         if (level == null || player == null || clampHand(player) == null) {
             return;
         }
-        final Vec3 camera = event.getCamera().getPosition();
-        final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         final Target target = selection == null ? null : target(minecraft);
-
-        if (selection != null) {
-            final Vector3d back = target == null ? null : ghostOrientation(level, target).transform(new Vector3d(0.0, 0.0, 1.0));
-            lineGhost(event.getPoseStack(), camera, level, selection.auger(), selection.line(), selection.segment(), back,
-                    selectionProblem(level) != null ? INVALID_COLOR : VALID_COLOR, partialTick);
-        } else if (aimedLine != null && aimedFits) {
-            lineGhost(event.getPoseStack(), camera, level, holdsLargeClamp(player), aimedLine, aimedSegment, null,
-                    aimedProblem != null ? INVALID_COLOR : VALID_COLOR, partialTick);
+        if (target != null) {
+            ghost(event.getPoseStack(), event.getCamera().getPosition(), ghostMount(level, target), ghostOrientation(level, target), ClampPose.BACK_CENTER,
+                    selection.auger(), placementColor(minecraft, target));
         }
-
-        if (selection != null && target != null) {
-            ghost(event.getPoseStack(), camera, ghostMount(level, target), ghostOrientation(level, target), ClampPose.BACK_CENTER, selection.auger(),
-                    fits(minecraft, target) ? VALID_COLOR : INVALID_COLOR);
-        }
-    }
-
-    private static void lineGhost(final PoseStack ms, final Vec3 camera, final Level level, final boolean auger, final UUID line, final int segment,
-                                  @Nullable final Vector3d wantedBack, final int color, final float partialTick) {
-        final Vec3 middle = segmentMiddle(level, auger, line, segment, partialTick);
-        if (middle == null) {
-            return;
-        }
-        final Vector3d center = new Vector3d(middle.x, middle.y, middle.z);
-        final Vector3d back = wantedBack != null ? new Vector3d(wantedBack) : new Vector3d(center).sub(camera.x, camera.y, camera.z);
-        final Vector3d along;
-        if (auger) {
-            final FlexibleAugerRenderer.View view = FlexibleAugerRenderer.view(line);
-            if (view == null || view.drawn() == null) {
-                return;
-            }
-            final Quaternionf frame = FlexibleAugerRenderer.segmentOrientation(view.drawn(), segment, new Quaternionf());
-            final Quaterniond segmentFrame = new Quaterniond(frame.x, frame.y, frame.z, frame.w);
-            along = segmentFrame.transform(new Vector3d(0.0, 1.0, 0.0));
-            Vector3d best = null;
-            for (final Vector3d side : new Vector3d[]{new Vector3d(1, 0, 0), new Vector3d(-1, 0, 0), new Vector3d(0, 0, 1), new Vector3d(0, 0, -1)}) {
-                segmentFrame.transform(side);
-                if (best == null || side.dot(back) > best.dot(back)) {
-                    best = side;
-                }
-            }
-            back.set(best);
-        } else {
-            final Vec3 a = LineGrabClientHandler.hosePoint(level, line, segment, 0.0F, partialTick);
-            final Vec3 b = LineGrabClientHandler.hosePoint(level, line, segment, 1.0F, partialTick);
-            if (a == null || b == null || a.distanceToSqr(b) < 1.0E-8) {
-                return;
-            }
-            along = new Vector3d(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
-            flatten(back, along);
-            if (back.lengthSquared() < 1.0E-6) {
-                back.set(Math.abs(along.y) < 0.9 ? new Vector3d(0.0, 1.0, 0.0) : new Vector3d(1.0, 0.0, 0.0));
-                flatten(back, along);
-            }
-        }
-        back.normalize();
-        final Vector3d side = along.cross(back, new Vector3d());
-        final Quaterniond orientation = new Quaterniond().setFromNormalized(new Matrix3d(side, along, back));
-        ghost(ms, camera, center, orientation, auger ? ClampPose.AUGER_CENTER : ClampPose.HOSE_CENTER, auger, color);
     }
 
     private static void ghost(final PoseStack ms, final Vec3 camera, final Vector3d at, final Quaterniond orientation, final Vector3dc pivot,
