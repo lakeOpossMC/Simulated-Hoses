@@ -61,6 +61,7 @@ public final class LargeClampRenderer {
         CLAMPS.keySet().removeIf(id -> FlexibleAugerRenderer.view(id) == null);
 
         final Vec3 camera = event.getCamera().getPosition();
+        final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         final PoseStack ps = event.getPoseStack();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final VertexConsumer vb = buffers.getBuffer(RenderType.cutout());
@@ -76,7 +77,9 @@ public final class LargeClampRenderer {
                 ps.translate(center.x - camera.x, center.y - camera.y, center.z - camera.z);
                 ps.mulPose(new Quaternionf(placed.orientation()));
                 ps.translate(-ClampPose.AUGER_CENTER.x(), -ClampPose.AUGER_CENTER.y(), -ClampPose.AUGER_CENTER.z());
-                CachedBuffers.partial(HosePartialModels.largeClamp(clamp.color), AllBlocks.ROPE.getDefaultState()).light(light).renderInto(ps, vb);
+                final int tint = ClampStrain.tint(BlockPos.ZERO, entry.getKey(), clamp.id, partialTick);
+                CachedBuffers.partial(HosePartialModels.largeClamp(clamp.color), AllBlocks.ROPE.getDefaultState()).light(light)
+                        .color(tint >> 16 & 0xFF, tint >> 8 & 0xFF, tint & 0xFF, 255).renderInto(ps, vb);
                 ps.popPose();
             }
         }

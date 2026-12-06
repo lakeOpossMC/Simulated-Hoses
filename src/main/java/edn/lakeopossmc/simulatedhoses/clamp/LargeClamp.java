@@ -27,6 +27,8 @@ public final class LargeClamp {
     public final Direction face;
     public final float angle;
     public DyeColor color;
+    public int strained;
+    public int sentLoad;
 
     public LargeClamp(final int id, final int segment, final BlockPos support, final Vec3 mount, final Direction face, final float angle, final DyeColor color) {
         this.id = id;

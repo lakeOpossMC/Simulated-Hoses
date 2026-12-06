@@ -80,7 +80,9 @@ public final class ClampRenderer {
             ps.translate(center.x - ownerPos.getX(), center.y - ownerPos.getY(), center.z - ownerPos.getZ());
             ps.mulPose(new Quaternionf(drawn));
             ps.translate(-ClampPose.HOSE_CENTER.x(), -ClampPose.HOSE_CENTER.y(), -ClampPose.HOSE_CENTER.z());
-            CachedBuffers.partial(HosePartialModels.clamp(clamp.color), AllBlocks.ROPE.getDefaultState()).light(light).renderInto(ps, vb);
+            final int tint = ClampStrain.tint(ownerPos, null, clamp.id, partialTick);
+            CachedBuffers.partial(HosePartialModels.clamp(clamp.color), AllBlocks.ROPE.getDefaultState()).light(light)
+                    .color(tint >> 16 & 0xFF, tint >> 8 & 0xFF, tint & 0xFF, 255).renderInto(ps, vb);
             ps.popPose();
         }
     }
@@ -126,6 +128,10 @@ public final class ClampRenderer {
 
     public static void clientReset() {
         SEEN.clear();
+    }
+
+    public static Iterable<Seen> seen() {
+        return List.copyOf(SEEN.values());
     }
 
     @Nullable

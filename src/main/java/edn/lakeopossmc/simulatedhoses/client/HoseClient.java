@@ -31,6 +31,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -41,6 +44,10 @@ public final class HoseClient {
 
     @Nullable
     private static HoseGrabClientHandler grab;
+
+    public static void registerConfigScreen(final ModContainer modContainer) {
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    }
 
     public static void init(final IEventBus modEventBus) {
         HosePartialModels.init();

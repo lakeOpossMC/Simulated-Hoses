@@ -86,5 +86,16 @@
   "subtitles.simulatedhoses.funnel_gulp": "Funnel gulps",
   "subtitles.simulatedhoses.funnel_clog": "Funnel strains",
   "subtitles.simulatedhoses.clamp_place": "Clamp bolted on",
-  "subtitles.simulatedhoses.clamp_break": "Clamp un-bolted"
+  "subtitles.simulatedhoses.clamp_break": "Clamp un-bolted",
+  "subtitles.simulatedhoses.clamp_snap": "Clamp snaps off",
+
+  "simulatedhoses.config.connectorSelfAssembly": "Connector Self-Assembly",
+  "simulatedhoses.config.clamps": "Clamps",
+  "simulatedhoses.config.clampsSnap": "Clamps Snap Off",
+  "simulatedhoses.config.hoseSnapStretch": "Hose Snap Stretch (%)",
+  "simulatedhoses.config.hoseInstantSnapStretch": "Hose Instant Snap Stretch (%)",
+  "simulatedhoses.config.hoseSnapDelay": "Hose Snap Delay (ticks)",
+  "simulatedhoses.config.augerSnapForce": "Auger Snap Force",
+  "simulatedhoses.config.augerInstantSnapForce": "Auger Instant Snap Force",
+  "simulatedhoses.config.augerSnapDelay": "Auger Snap Delay (ticks)"
 }

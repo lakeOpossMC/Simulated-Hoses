@@ -30,6 +30,8 @@ public final class HoseClamp {
     public boolean flipped;
 
     public DyeColor color;
+    public int strained;
+    public int sentLoad;
 
     public HoseClamp(final int id, final int fromEnd, final BlockPos support, final Vec3 mount, final Direction face, final float angle, final boolean flipped,
                      final DyeColor color) {

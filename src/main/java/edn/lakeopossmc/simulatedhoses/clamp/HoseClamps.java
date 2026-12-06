@@ -2,9 +2,11 @@ package edn.lakeopossmc.simulatedhoses.clamp;
 
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRopeStrand;
+import edn.lakeopossmc.simulatedhoses.HoseConfig;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.HoseSoundEvents;
 import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -12,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 
@@ -20,6 +23,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -30,9 +34,12 @@ public final class HoseClamps {
 
     private static final int RETRY_TICKS = 20;
     private static final double FLIP_MARGIN = 0.25;
+    private static final double STRAIN_RANGE = 96.0;
 
     private static final Set<HoseHolderBehavior> REBUILD = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Set<HoseHolderBehavior> CLAMPED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<HoseHolderBehavior, Integer> SETTLING = new WeakHashMap<>();
+    private static final int SETTLE_TICKS = 10;
 
     private HoseClamps() {
     }
@@ -65,6 +72,7 @@ public final class HoseClamps {
 
     public static void rebuild(final HoseHolderBehavior holder) {
         REBUILD.add(holder);
+        SETTLING.put(holder, SETTLE_TICKS);
     }
 
     public static void track(final HoseHolderBehavior holder) {
@@ -144,6 +152,9 @@ public final class HoseClamps {
                 changed = true;
             }
         }
+        if (!changed && strand.isActive()) {
+            changed = rip(level, holder, strand);
+        }
         if (changed) {
             holder.clampsChanged();
             rebuild(holder);
@@ -153,7 +164,80 @@ public final class HoseClamps {
     }
     //#endregion
 
+    private static boolean rip(final ServerLevel level, final HoseHolderBehavior holder, final ServerRopeStrand strand) {
+        final List<Vector3d> points = strand.getPoints();
+        final int count = points.size();
+        final List<HoseClamp> clamps = new ArrayList<>(holder.getClamps());
+        clamps.sort((a, b) -> Integer.compare(a.segment(count), b.segment(count)));
+        final double ripStretch = HoseConfig.HOSE_SNAP_STRETCH.get() / 100.0;
+        final double instantRipStretch = HoseConfig.HOSE_INSTANT_SNAP_STRETCH.get() / 100.0;
+        final int ripTicks = HoseConfig.HOSE_SNAP_DELAY.get();
+        final int settling = SETTLING.getOrDefault(holder, 0);
+        if (settling > 0) {
+            SETTLING.put(holder, settling - 1);
+        }
+        final boolean snaps = HoseConfig.CLAMPS_SNAP.get() && settling <= 0;
+        HoseClamp worst = null;
+        double worstStretch = 0.0;
+        int from = 0;
+        double previous = 0.0;
+        double firstRest = Math.max(strand.getExtension(), 0.1);
+        for (int i = 0; i <= clamps.size(); i++) {
+            final int to = i < clamps.size() ? clamps.get(i).segment(count) : count - 1;
+            final double stretch = stretch(points, from, to, firstRest);
+            if (i > 0) {
+                final HoseClamp clamp = clamps.get(i - 1);
+                final double strain = Math.max(previous, stretch);
+                clamp.strained = snaps && strain > ripStretch ? clamp.strained + 1 : 0;
+                showStrain(level, holder.blockEntity.getBlockPos(), clamp, snaps ? strain / ripStretch : 0.0);
+                if ((strain > instantRipStretch && clamp.strained >= 2 || clamp.strained >= ripTicks) && strain > worstStretch) {
+                    worst = clamp;
+                    worstStretch = strain;
+                }
+            }
+            previous = stretch;
+            if (i < clamps.size()) {
+                from = clamps.get(i).segment(count) + 1;
+                final Vector3d[] ends = clamps.get(i).ends(level);
+                firstRest = ServerRopeStrand.SEGMENT_LENGTH + Math.max(0.0, ServerRopeStrand.SEGMENT_LENGTH - ends[0].distance(ends[1]));
+            }
+        }
+        if (worst == null) {
+            return false;
+        }
+        showStrain(level, holder.blockEntity.getBlockPos(), worst, 0.0);
+        holder.getClamps().remove(worst);
+        rip(level, worst);
+        return true;
+    }
+
+    private static void showStrain(final ServerLevel level, final BlockPos owner, final HoseClamp clamp, final double load) {
+        final int sent = ClampStrainPacket.quantize(load);
+        if (sent == clamp.sentLoad) {
+            return;
+        }
+        clamp.sentLoad = sent;
+        final Vector3d at = clamp.placed(level).center();
+        PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, STRAIN_RANGE, new ClampStrainPacket(owner, ClampStrainPacket.NO_AUGER, clamp.id, sent));
+    }
+
+    private static double stretch(final List<Vector3d> points, final int a, final int b, final double firstRest) {
+        double length = 0.0;
+        double rest = 0.0;
+        for (int i = a; i < b; i++) {
+            length += points.get(i).distance(points.get(i + 1));
+            rest += i == a ? firstRest : ServerRopeStrand.SEGMENT_LENGTH;
+        }
+        return rest <= 0.0 ? 0.0 : length / rest - 1.0;
+    }
+
     //#region // --- LETTING GO --- //
+    public static void rip(final Level level, final HoseClamp clamp) {
+        final Vector3d at = clamp.placed(level).center();
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_SNAP.get(), SoundSource.BLOCKS, 2.0F, 1.1F);
+        level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, ClampColors.stack(HoseItems.CLAMP.get(), clamp.color)));
+    }
+
     public static void popOff(final Level level, final HoseClamp clamp, @Nullable final Player player) {
         final Vector3d at = clamp.placed(level).center();
         level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_BREAK.get(), SoundSource.BLOCKS, 2.0F, 1.1F);

@@ -92,6 +92,11 @@ public final class FlexibleAuger {
     private SubLevelPhysicsSystem system;
     private final List<BoxPhysicsObject> boxes = new ArrayList<>();
     private final List<GenericConstraintHandle> joints = new ArrayList<>();
+    private final List<GenericConstraintHandle> clampLoads = new ArrayList<>();
+    private final List<Integer> clampLoadSegments = new ArrayList<>();
+    private double[] clampForces = new double[0];
+    private static final int SETTLE_TICKS = 10;
+    private int settling;
     final Vector3d startAnchor = new Vector3d();
     private int strained;
     final Vector3d endAnchor = new Vector3d();
@@ -148,6 +153,25 @@ public final class FlexibleAuger {
             FlexibleAugerShape.segmentEnd(this.poses, i, 1, reached);
         }
         return Math.max(widest, reached.distance(this.endAnchor)) - FlexibleAugerShape.KNOT_LENGTH;
+    }
+
+    double overstretchAt(final int segment) {
+        final Vector3d end = new Vector3d();
+        final Vector3d next = new Vector3d();
+        double widest;
+        FlexibleAugerShape.segmentEnd(this.poses, segment, -1, end);
+        if (segment == 0) {
+            widest = end.distance(this.startAnchor);
+        } else {
+            widest = end.distance(FlexibleAugerShape.segmentEnd(this.poses, segment - 1, 1, next));
+        }
+        FlexibleAugerShape.segmentEnd(this.poses, segment, 1, end);
+        if (segment == this.segments - 1) {
+            widest = Math.max(widest, end.distance(this.endAnchor));
+        } else {
+            widest = Math.max(widest, end.distance(FlexibleAugerShape.segmentEnd(this.poses, segment + 1, -1, next)));
+        }
+        return widest - FlexibleAugerShape.KNOT_LENGTH - FlexibleAugerShape.KNOT_MAX_STRETCH;
     }
 
     boolean isTorn() {
@@ -273,6 +297,7 @@ public final class FlexibleAuger {
         }
 
         this.system = system;
+        this.settling = SETTLE_TICKS;
         for (final BoxPhysicsObject box : boxes) {
             system.addObject(box);
             this.boxes.add(box);
@@ -295,10 +320,12 @@ public final class FlexibleAuger {
             this.held[i] = mounts[i].clamped();
         }
 
-        boolean joined = this.joinEnd(pipeline, a, mounts[0], 0, -1)
-                && this.joinEnd(pipeline, b, mounts[this.segments - 1], this.segments - 1, 1);
+        this.clampForces = new double[this.segments];
+        boolean joined = this.loads(this.joints.size(), this.joinEnd(pipeline, a, mounts[0], 0, -1), mounts, 0, 0);
+        joined = joined && this.loads(this.joints.size(), this.joinEnd(pipeline, b, mounts[this.segments - 1], this.segments - 1, 1), mounts,
+                this.segments - 1, this.segments - 1);
         for (int i = 1; i < this.segments && joined; i++) {
-            joined = this.joinKnot(pipeline, mounts[i - 1], mounts[i], knotTwists[i]);
+            joined = this.loads(this.joints.size(), this.joinKnot(pipeline, mounts[i - 1], mounts[i], knotTwists[i]), mounts, i - 1, i);
         }
         for (int i = 0; i < this.segments && joined; i++) {
             joined = this.joinClamp(pipeline, i, mounts[i]);
@@ -410,6 +437,62 @@ public final class FlexibleAuger {
         joint.setContactsEnabled(false);
         this.joints.add(joint);
         return true;
+    }
+
+    private boolean loads(final int jointsBefore, final boolean joined, final Mount[] mounts, final int first, final int second) {
+        if (!joined || this.joints.size() <= jointsBefore) {
+            return joined;
+        }
+        final GenericConstraintHandle joint = this.joints.getLast();
+        if (mounts[first].clamped()) {
+            this.clampLoads.add(joint);
+            this.clampLoadSegments.add(first);
+        }
+        if (second != first && mounts[second].clamped()) {
+            this.clampLoads.add(joint);
+            this.clampLoadSegments.add(second);
+        }
+        return true;
+    }
+
+    void measureClampLoads(final double timeStep) {
+        if (this.clampLoads.isEmpty() || timeStep <= 0.0) {
+            return;
+        }
+        final Vector3d linear = new Vector3d();
+        final Vector3d angular = new Vector3d();
+        final double[] step = new double[this.clampForces.length];
+        for (int i = 0; i < this.clampLoads.size(); i++) {
+            final GenericConstraintHandle joint = this.clampLoads.get(i);
+            if (!joint.isValid()) {
+                continue;
+            }
+            joint.getJointImpulses(linear, angular);
+            final int segment = this.clampLoadSegments.get(i);
+            if (segment < step.length) {
+                step[segment] += linear.length() / timeStep;
+            }
+        }
+        for (int i = 0; i < step.length; i++) {
+            this.clampForces[i] = Math.max(this.clampForces[i], step[i]);
+        }
+    }
+
+    boolean settling() {
+        if (this.settling > 0) {
+            this.settling--;
+            return true;
+        }
+        return false;
+    }
+
+    double takeClampForce(final int segment) {
+        if (segment < 0 || segment >= this.clampForces.length) {
+            return 0.0;
+        }
+        final double force = this.clampForces[segment];
+        this.clampForces[segment] = 0.0;
+        return force;
     }
 
     // * Free joint, only there to turn off collisions between the two
@@ -590,6 +673,9 @@ public final class FlexibleAuger {
             }
         }
         this.joints.clear();
+        this.clampLoads.clear();
+        this.clampLoadSegments.clear();
+        this.clampForces = new double[0];
         if (this.system != null) {
             for (final BoxPhysicsObject box : this.boxes) {
                 this.system.removeObject(box);

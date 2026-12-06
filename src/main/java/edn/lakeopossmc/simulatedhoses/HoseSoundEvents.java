@@ -17,6 +17,7 @@ public final class HoseSoundEvents {
     public static final DeferredHolder<SoundEvent, SoundEvent> FUNNEL_CLOG = register("funnel_clog");
     public static final DeferredHolder<SoundEvent, SoundEvent> CLAMP_PLACE = register("clamp_place");
     public static final DeferredHolder<SoundEvent, SoundEvent> CLAMP_BREAK = register("clamp_break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CLAMP_SNAP = register("clamp_snap");
 
     private HoseSoundEvents() {
     }

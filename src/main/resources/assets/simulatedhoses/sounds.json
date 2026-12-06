@@ -35,6 +35,15 @@
       "simulatedhoses:clamp_break4"
     ]
   },
+  "clamp_snap": {
+    "subtitle": "subtitles.simulatedhoses.clamp_snap",
+    "sounds": [
+      "simulatedhoses:clamp_snap1",
+      "simulatedhoses:clamp_snap2",
+      "simulatedhoses:clamp_snap3",
+      "simulatedhoses:clamp_snap4"
+    ]
+  },
   "funnel_clog": {
     "subtitle": "subtitles.simulatedhoses.funnel_clog",
     "sounds": [

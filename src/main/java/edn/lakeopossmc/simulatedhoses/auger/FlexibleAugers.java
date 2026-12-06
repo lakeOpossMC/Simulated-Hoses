@@ -4,6 +4,7 @@ import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import edn.lakeopossmc.simulatedhoses.HoseConfig;
 import edn.lakeopossmc.simulatedhoses.HoseFeedback;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
@@ -15,6 +16,7 @@ import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampStrainPacket;
 import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
 import edn.lakeopossmc.simulatedhoses.clamp.LargeClamps;
 import net.minecraft.nbt.ListTag;
@@ -50,6 +52,7 @@ public final class FlexibleAugers extends SavedData {
     private static final int RESYNC_INTERVAL = 20;
     private static final double MOVED_SQUARED = 1.0e-6;
     private static final double PICK_UP_SLACK = 1.5;
+    private static final double RIP_STRETCH = 0.25;
     private static final ResourceLocation WRENCH_ROTATE = ResourceLocation.fromNamespaceAndPath("create", "wrench_rotate");
 
     private final Map<UUID, FlexibleAuger> augers = new LinkedHashMap<>();
@@ -269,9 +272,50 @@ public final class FlexibleAugers extends SavedData {
         return changed;
     }
 
+    private boolean ripClamps(final ServerLevel level, final FlexibleAuger auger) {
+        final double ripForce = HoseConfig.AUGER_SNAP_FORCE.get();
+        final double instantRipForce = HoseConfig.AUGER_INSTANT_SNAP_FORCE.get();
+        final int ripTicks = HoseConfig.AUGER_SNAP_DELAY.get();
+        final boolean snaps = HoseConfig.CLAMPS_SNAP.get() && !auger.settling();
+        LargeClamp worst = null;
+        double worstStrain = 0.0;
+        for (final LargeClamp clamp : auger.clamps) {
+            if (clamp.segment < 0 || clamp.segment >= auger.segments) {
+                continue;
+            }
+            final double force = auger.takeClampForce(clamp.segment);
+            final double strain = Math.max(force, auger.overstretchAt(clamp.segment) > RIP_STRETCH ? ripForce * 1.01 : 0.0);
+            clamp.strained = snaps && strain > ripForce ? clamp.strained + 1 : 0;
+            showStrain(level, auger, clamp, snaps ? strain / ripForce : 0.0);
+            if ((strain > instantRipForce && clamp.strained >= 2 || clamp.strained >= ripTicks) && strain > worstStrain) {
+                worst = clamp;
+                worstStrain = strain;
+            }
+        }
+        if (worst == null) {
+            return false;
+        }
+        showStrain(level, auger, worst, 0.0);
+        auger.clamps.remove(worst);
+        LargeClamps.rip(level, worst);
+        this.clampsChanged(auger);
+        return true;
+    }
+
+    private static void showStrain(final ServerLevel level, final FlexibleAuger auger, final LargeClamp clamp, final double load) {
+        final int sent = ClampStrainPacket.quantize(load);
+        if (sent == clamp.sentLoad) {
+            return;
+        }
+        clamp.sentLoad = sent;
+        final Vec3 middle = auger.middle();
+        PacketDistributor.sendToPlayersNear(level, null, middle.x, middle.y, middle.z, SYNC_RANGE, new ClampStrainPacket(BlockPos.ZERO, auger.id, clamp.id, sent));
+    }
+
     private void slipClamps(final ServerLevel level, final FlexibleAuger auger) {
         for (final LargeClamp clamp : auger.clamps) {
-            LargeClamps.popOff(level, clamp, null);
+            showStrain(level, auger, clamp, 0.0);
+            LargeClamps.rip(level, clamp);
         }
         auger.clamps.clear();
         this.clampsChanged(auger);
@@ -324,6 +368,7 @@ public final class FlexibleAugers extends SavedData {
         for (final FlexibleAuger auger : augers.augers.values()) {
             if (auger.isBuilt()) {
                 auger.damp(pipeline, timeStep);
+                auger.measureClampLoads(timeStep);
             }
         }
     }
@@ -367,6 +412,9 @@ public final class FlexibleAugers extends SavedData {
             }
             if (!auger.readBack(level)) {
                 auger.unbuild();
+                continue;
+            }
+            if (!auger.clamps.isEmpty() && this.ripClamps(level, auger)) {
                 continue;
             }
             if (auger.tearsApart()) {

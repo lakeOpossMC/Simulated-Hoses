@@ -34,6 +34,7 @@ import edn.lakeopossmc.simulatedhoses.hose.LineTurnPacket;
 import edn.lakeopossmc.simulatedhoses.blocks.ConnectorSelfAssembly;
 import edn.lakeopossmc.simulatedhoses.blocks.SelfAssemblyKeyPacket;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampPlacePacket;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampStrainPacket;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -78,6 +79,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(LineTurnPacket::register);
         modEventBus.addListener(SelfAssemblyKeyPacket::register);
         modEventBus.addListener(ClampPlacePacket::register);
+        modEventBus.addListener(ClampStrainPacket::register);
         modEventBus.addListener(PlantFoodCoating::registerPacket);
         modEventBus.addListener(HoseCarryPose::registerPacket);
         modEventBus.addListener(StowedSoakers::registerPacket);
@@ -112,6 +114,7 @@ public class SimulatedHosesMod {
 
         if (dist.isClient()) {
             HoseClient.init(modEventBus);
+            HoseClient.registerConfigScreen(modContainer);
         }
         HoseDyeing.init(modEventBus, dist);
     }

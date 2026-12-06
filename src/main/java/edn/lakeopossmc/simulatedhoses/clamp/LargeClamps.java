@@ -148,6 +148,12 @@ public final class LargeClamps {
         level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, stack));
     }
 
+    public static void rip(final Level level, final LargeClamp clamp) {
+        final Vector3d at = clamp.placed(level).center();
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_SNAP.get(), SoundSource.BLOCKS, 2.0F, 0.9F);
+        level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, ClampColors.stack(HoseItems.LARGE_CLAMP.get(), clamp.color)));
+    }
+
     @Nullable
     private static InteractionHand clampHand(final ServerPlayer player) {
         for (final InteractionHand hand : InteractionHand.values()) {
