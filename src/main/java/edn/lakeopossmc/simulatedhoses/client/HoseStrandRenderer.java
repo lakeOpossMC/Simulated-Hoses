@@ -84,7 +84,7 @@ public final class HoseStrandRenderer {
         final ObjectArrayList<HoseRenderPoint> renderPoints;
         if (holder instanceof final HoseHolderBehavior hoseHolder) {
             final ClampRenderer.Clamped clamped = ClampRenderer.clampedPositions(level, hoseHolder, strand, partialTick);
-            renderPoints = buildRenderPoints(clamped.positions(), clamped.segments(), clamped.knots());
+            renderPoints = buildRenderPoints(clamped.positions(), clamped.knots());
         } else {
             renderPoints = buildRenderPoints(partialTick, points);
         }
@@ -209,11 +209,10 @@ public final class HoseStrandRenderer {
     }
 
     public static @NotNull ObjectArrayList<HoseRenderPoint> buildRenderPoints(final List<Vector3d> inputPoints) {
-        return buildRenderPoints(inputPoints, null, null);
+        return buildRenderPoints(inputPoints, null);
     }
 
-    public static @NotNull ObjectArrayList<HoseRenderPoint> buildRenderPoints(final List<Vector3d> inputPoints,
-                                                                            @Nullable final Quaternionf[] segmentTurns, @Nullable final Quaternionf[] knotTurns) {
+    public static @NotNull ObjectArrayList<HoseRenderPoint> buildRenderPoints(final List<Vector3d> inputPoints, @Nullable final Quaternionf[] knotTurns) {
         final ObjectArrayList<HoseRenderPoint> renderPoints = new ObjectArrayList<>();
         int start = 0;
         int end = inputPoints.size();
@@ -241,7 +240,7 @@ public final class HoseStrandRenderer {
             runningRotation = SimMathUtils.getQuaternionfFromVectorRotation(new Vector3d(0, 1, 0), normal);
         }
 
-        renderPoints.add(point(runningRotation, pointZeroPosition, start, segmentTurns, knotTurns));
+        renderPoints.add(point(runningRotation, pointZeroPosition, start, knotTurns));
 
         final Vector3d runningNormal = new Vector3d();
 
@@ -258,19 +257,17 @@ public final class HoseStrandRenderer {
                 runningRotation.set(SimMathUtils.getQuaternionfFromVectorRotation(new Vector3d(0, 1, 0), runningNormal));
             }
 
-            renderPoints.add(point(runningRotation, pointA, start + i - 1, segmentTurns, knotTurns));
+            renderPoints.add(point(runningRotation, pointA, start + i - 1, knotTurns));
             normal.set(runningNormal);
         }
 
-        renderPoints.add(point(runningRotation, points.getLast(), start + points.size() - 1, segmentTurns, knotTurns));
+        renderPoints.add(point(runningRotation, points.getLast(), start + points.size() - 1, knotTurns));
         return renderPoints;
     }
 
-    private static HoseRenderPoint point(final Quaternionf running, final Vector3dc position, final int index,
-                                         @Nullable final Quaternionf[] segmentTurns, @Nullable final Quaternionf[] knotTurns) {
-        final Quaternionf segment = segmentTurns != null && segmentTurns[index] != null ? segmentTurns[index] : running;
+    private static HoseRenderPoint point(final Quaternionf running, final Vector3dc position, final int index, @Nullable final Quaternionf[] knotTurns) {
         final Quaternionf knot = knotTurns != null ? knotTurns[index] : null;
-        return new HoseRenderPoint(new Quaternionf(segment), new Vector3d(position), knot == null ? null : new Quaternionf(knot));
+        return new HoseRenderPoint(new Quaternionf(running), new Vector3d(position), knot == null ? null : new Quaternionf(knot));
     }
 
     private HoseStrandRenderer() {
