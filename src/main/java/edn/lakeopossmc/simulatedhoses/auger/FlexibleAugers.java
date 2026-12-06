@@ -15,6 +15,8 @@ import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
+import edn.lakeopossmc.simulatedhoses.clamp.LargeClamps;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -200,6 +202,64 @@ public final class FlexibleAugers extends SavedData {
         }
     }
 
+    //#region // --- CLAMPS --- //
+    public void addClamp(final FlexibleAuger auger, final LargeClamp clamp) {
+        auger.clamps.add(clamp);
+        this.clampsChanged(auger);
+    }
+
+    @Nullable
+    public LargeClamp removeClamp(final FlexibleAuger auger, final int id) {
+        for (int i = 0; i < auger.clamps.size(); i++) {
+            if (auger.clamps.get(i).id == id) {
+                final LargeClamp removed = auger.clamps.remove(i);
+                this.clampsChanged(auger);
+                return removed;
+            }
+        }
+        return null;
+    }
+
+    public void clampRecoloured(final FlexibleAuger auger) {
+        this.sentContents.remove(auger.id);
+        this.setDirty();
+    }
+
+    private void clampsChanged(final FlexibleAuger auger) {
+        auger.unbuild();
+        this.sentContents.remove(auger.id);
+        this.setDirty();
+    }
+
+    private boolean checkClamps(final ServerLevel level, final FlexibleAuger auger) {
+        boolean changed = false;
+        for (final Iterator<LargeClamp> it = auger.clamps.iterator(); it.hasNext(); ) {
+            final LargeClamp clamp = it.next();
+            boolean drop = clamp.segment < 0 || clamp.segment >= auger.segments;
+            if (!drop && level.isLoaded(clamp.support)) {
+                drop = level.getBlockState(clamp.support).getCollisionShape(level, clamp.support).isEmpty();
+            }
+            if (drop) {
+                it.remove();
+                LargeClamps.popOff(level, clamp, null);
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.clampsChanged(auger);
+        }
+        return changed;
+    }
+
+    private void slipClamps(final ServerLevel level, final FlexibleAuger auger) {
+        for (final LargeClamp clamp : auger.clamps) {
+            LargeClamps.popOff(level, clamp, null);
+        }
+        auger.clamps.clear();
+        this.clampsChanged(auger);
+    }
+    //#endregion
+
     public void removeAt(final ServerLevel level, final BlockPos pos) {
         final FlexibleAuger auger = this.at(pos);
         if (auger != null) {
@@ -210,6 +270,10 @@ public final class FlexibleAugers extends SavedData {
     public void remove(final ServerLevel level, final FlexibleAuger auger, final boolean dropItem) {
         KineticLinks.beforeUnlink(level, auger.start, auger.end);
         auger.unbuild();
+        for (final LargeClamp clamp : auger.clamps) {
+            LargeClamps.popOff(level, clamp, null);
+        }
+        auger.clamps.clear();
         auger.dropContents(level);
         this.augers.remove(auger.id);
         KineticLinks.relink(level, auger.start, auger.end);
@@ -274,6 +338,12 @@ public final class FlexibleAugers extends SavedData {
                 auger.unbuild();
                 continue;
             }
+            if (!auger.clamps.isEmpty()) {
+                this.checkClamps(level, auger);
+                if (auger.isBuilt() && auger.isMissingClamps() && level.getGameTime() % 20 == 0) {
+                    auger.unbuild();
+                }
+            }
             if (!auger.isBuilt() && !auger.build(level)) {
                 continue;
             }
@@ -282,6 +352,10 @@ public final class FlexibleAugers extends SavedData {
                 continue;
             }
             if (auger.tearsApart()) {
+                if (!auger.clamps.isEmpty()) {
+                    this.slipClamps(level, auger);
+                    continue;
+                }
                 broken.add(auger);
                 continue;
             }
@@ -306,8 +380,14 @@ public final class FlexibleAugers extends SavedData {
         if (resync || sentItems == null || !ItemStack.listMatches(sentItems, contents)) {
             this.sentContents.put(auger.id, contents);
             PacketDistributor.sendToPlayersNear(level, null, middle.x, middle.y, middle.z, SYNC_RANGE,
-                    new FlexibleAugerContentsPacket(auger.id, contents, auger.cogBytes()));
+                    new FlexibleAugerContentsPacket(auger.id, contents, auger.cogBytes(), clampTag(auger)));
         }
+    }
+
+    private static CompoundTag clampTag(final FlexibleAuger auger) {
+        final CompoundTag tag = new CompoundTag();
+        tag.put("Clamps", LargeClamp.saveAll(auger.clamps));
+        return tag;
     }
 
     private static boolean moved(final double[] before, final double[] now) {

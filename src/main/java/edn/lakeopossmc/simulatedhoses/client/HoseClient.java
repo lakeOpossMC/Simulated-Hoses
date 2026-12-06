@@ -4,12 +4,18 @@ import dev.simulated_team.simulated.index.SimClickInteractions;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
 import edn.lakeopossmc.simulatedhoses.HoseEntityTypes;
 import edn.lakeopossmc.simulatedhoses.HoseMenuTypes;
+import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.HoseParticles;
+import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.world.item.Item;
 import edn.lakeopossmc.simulatedhoses.backtank.StowedSoakers;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodCoating;
 import edn.lakeopossmc.simulatedhoses.hose.HoseCarryPose;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -26,6 +32,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 // --- CLIENT SETUP --- //
 // * Only ever touched on the client, keeps render classes off dedicated servers
@@ -63,6 +71,9 @@ public final class HoseClient {
         // * Hold use with an empty hand to carry a connector
         modEventBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
             PlantFoodClient.setRenderLayers();
+            for (final Item clamp : List.of(HoseItems.CLAMP.get(), HoseItems.LARGE_CLAMP.get())) {
+                ItemProperties.register(clamp, SimulatedHosesMod.asResource("color"), (stack, level, entity, seed) -> ClampColors.modelIndex(ClampColors.of(stack)));
+            }
             DyeFluidsClient.setRenderLayers();
             grab = new HoseGrabClientHandler();
             SimClickInteractions.register(grab);
@@ -71,12 +82,19 @@ public final class HoseClient {
         }));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> HoseCouplerClientHandler.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> SelfAssemblyKeyClient.tick());
+        NeoForge.EVENT_BUS.addListener(ClampPlacementClient::onInteract);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ClampPlacementClient::tick);
+        NeoForge.EVENT_BUS.addListener(ClampPlacementClient::onTurn);
+        NeoForge.EVENT_BUS.addListener(ClampPlacementClient::onFrame);
+        NeoForge.EVENT_BUS.addListener(ClampPlacementClient::render);
+        NeoForge.EVENT_BUS.addListener(LineAimMarker::render);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PlantFoodCoating.clientTick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PlantFoodDrips.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> SuperSoakerClient.tick());
         SuperSoakerClient.RENDER_HANDLER.registerListeners(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(PlantFoodLateBuffers::onRenderStage);
         NeoForge.EVENT_BUS.addListener(FlexibleAugerRenderer::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(LargeClampRenderer::onRenderStage);
         NeoForge.EVENT_BUS.addListener(FlexibleAugerRenderer::tick);
         NeoForge.EVENT_BUS.addListener(BacktankHoseRenderer::onFrame);
         NeoForge.EVENT_BUS.addListener(SuperSoakerClient::onRenderStage);
@@ -88,6 +106,8 @@ public final class HoseClient {
             StowedSoakers.clientReset();
             FlexibleAugerRenderer.clientReset();
             LineGrabClientHandler.clientReset();
+            ClampRenderer.clientReset();
+            LargeClampRenderer.clientReset();
             SelfAssemblyKeyClient.reset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);

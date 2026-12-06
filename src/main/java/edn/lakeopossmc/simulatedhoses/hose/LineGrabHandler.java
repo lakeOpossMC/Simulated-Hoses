@@ -11,6 +11,7 @@ import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRope
 import dev.simulated_team.simulated.service.SimConfigService;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAuger;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampedRope;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -254,13 +255,18 @@ public final class LineGrabHandler {
         final int count = points.size();
         final int first = hoseSegment(grab, count);
         final int second = first + 1;
+        final boolean[] clamped = ClampedRope.clampedPoints(strand, count);
+        if (clamped[first] && clamped[second]) {
+            grab.placed = null;
+            return;
+        }
 
         if (grab.placed != null && grab.placed.size() == count) {
             final double keep = Math.exp(-HOSE_DAMPING * timeStep);
             final double maxSwing = HOSE_MAX_SWING_SPEED * timeStep;
             final Vector3d swing = new Vector3d();
             for (int i = 1; i < count - 1; i++) {
-                if (i == first || i == second) {
+                if (i == first || i == second || clamped[i]) {
                     continue;
                 }
                 points.get(i).sub(grab.placed.get(i), swing).mul(keep);
@@ -279,6 +285,20 @@ public final class LineGrabHandler {
         for (int i = 1; i < count - 1; i++) {
             final int away = i < first ? first - i : i > second ? i - second : 0;
             weights[i] = away < HOSE_FALLOFF.length ? HOSE_FALLOFF[away] : 0.0;
+        }
+        boolean blocked = false;
+        for (int i = first; i >= 1; i--) {
+            blocked |= clamped[i];
+            if (blocked) {
+                weights[i] = 0.0;
+            }
+        }
+        blocked = false;
+        for (int i = second; i < count - 1; i++) {
+            blocked |= clamped[i];
+            if (blocked) {
+                weights[i] = 0.0;
+            }
         }
 
         final Vec3 goal = carryGoal(player, grab);

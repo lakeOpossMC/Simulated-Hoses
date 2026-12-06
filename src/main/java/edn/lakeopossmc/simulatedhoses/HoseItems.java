@@ -2,6 +2,8 @@ package edn.lakeopossmc.simulatedhoses;
 
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampItem;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodBucketItem;
 import edn.lakeopossmc.simulatedhoses.items.FlexibleAugerItem;
 import edn.lakeopossmc.simulatedhoses.items.HoseCouplerItem;
@@ -20,6 +22,16 @@ public final class HoseItems {
     public static final DeferredItem<HoseCouplerItem> HOSE_COUPLER = ITEMS.register(
             "hose_coupler",
             () -> new HoseCouplerItem(new Item.Properties())
+    );
+
+    public static final DeferredItem<ClampItem> CLAMP = ITEMS.register(
+            "clamp",
+            () -> new ClampItem(new Item.Properties().component(HoseDataComponents.CLAMP_COLOR.get(), ClampColors.DEFAULT))
+    );
+
+    public static final DeferredItem<ClampItem> LARGE_CLAMP = ITEMS.register(
+            "large_clamp",
+            () -> new ClampItem(new Item.Properties().component(HoseDataComponents.CLAMP_COLOR.get(), ClampColors.DEFAULT))
     );
 
     public static final DeferredItem<FlexibleAugerItem> FLEXIBLE_AUGER = ITEMS.register(

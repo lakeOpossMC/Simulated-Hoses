@@ -32,6 +32,7 @@ import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
 import edn.lakeopossmc.simulatedhoses.blocks.ConnectorSelfAssembly;
 import edn.lakeopossmc.simulatedhoses.blocks.SelfAssemblyKeyPacket;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampPlacePacket;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -74,6 +75,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(HoseGrabPacket::register);
         modEventBus.addListener(LineGrabPacket::register);
         modEventBus.addListener(SelfAssemblyKeyPacket::register);
+        modEventBus.addListener(ClampPlacePacket::register);
         modEventBus.addListener(PlantFoodCoating::registerPacket);
         modEventBus.addListener(HoseCarryPose::registerPacket);
         modEventBus.addListener(StowedSoakers::registerPacket);

@@ -60,6 +60,12 @@ public final class HoseDataComponents {
                     builder -> builder.persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<DyeColor>> CLAMP_COLOR =
+            COMPONENTS.registerComponentType(
+                    "clamp_color",
+                    builder -> builder.persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC)
+            );
+
     private HoseDataComponents() {
     }
 

@@ -62,6 +62,16 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
     //#region // --- PICKING --- //
     @Nullable
     public static Hit pick(final Minecraft minecraft) {
+        return pick(minecraft, false);
+    }
+
+    @Nullable
+    public static Hit pickHose(final Minecraft minecraft) {
+        return pick(minecraft, true);
+    }
+
+    @Nullable
+    private static Hit pick(final Minecraft minecraft, final boolean hosesOnly) {
         final LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null) {
             return null;
@@ -71,7 +81,7 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
         final Vec3 target = eye.add(player.getViewVector(1.0F).scale(reach));
         double nearest = reach * reach;
         final HitResult hit = minecraft.hitResult;
-        if (hit instanceof final BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
+        if (!hosesOnly && hit instanceof final BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
                 && HoseGrabHandler.isGrabbable(minecraft.level.getBlockEntity(blockHit.getBlockPos()))
                 && Sable.HELPER.getContaining(minecraft.level, new ChunkPos(blockHit.getBlockPos())) != null) {
             return null;
@@ -92,7 +102,7 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
                     || point.distanceTo(new Vec3(drawn[0], drawn[1], drawn[2])) < END_MARGIN
                     || point.distanceTo(new Vec3(drawn[3], drawn[4], drawn[5])) < END_MARGIN;
             nearest = auger.distanceSquared();
-            if (!nearEnd) {
+            if (!nearEnd && !hosesOnly) {
                 best = new Hit(true, auger.id(), auger.index(), 0.0F, view.start(), point, auger.distanceSquared());
             }
         }
@@ -130,6 +140,21 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
             }
         }
         return best;
+    }
+
+    @Nullable
+    public static Vec3 hosePoint(final Level level, final UUID line, final int segment, final float fraction, final float partialTick) {
+        final ClientRopeStrand strand = ClientLevelRopeManager.getOrCreate(level).getStrand(line);
+        if (strand == null) {
+            return null;
+        }
+        final List<ClientRopePoint> points = strand.getPoints();
+        if (segment < 0 || segment > points.size() - 2) {
+            return null;
+        }
+        final Vector3d a = points.get(segment).renderPos(partialTick, new Vector3d());
+        final Vector3d b = points.get(segment + 1).renderPos(partialTick, new Vector3d());
+        return toVec(a.lerp(b, fraction));
     }
 
     @Nullable

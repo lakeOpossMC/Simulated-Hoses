@@ -2,12 +2,19 @@ package edn.lakeopossmc.simulatedhoses.client;
 
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
+import net.minecraft.world.item.DyeColor;
+
+import java.util.HashMap;
+import java.util.Map;
 
 // --- PARTIAL MODELS --- //
 // * Hose pieces
 public final class HosePartialModels {
     public static final PartialModel HOSE = block("hose/segment");
     public static final PartialModel HOSE_KNOT = block("hose/knot");
+    private static final Map<String, PartialModel> CLAMPS = dyed("clamp/dyed/clamp_middle_");
+    private static final Map<String, PartialModel> LARGE_CLAMPS = dyed("clamp/dyed/clamp_middle_large_");
     // * Smaller hose for the fluid backtank
     public static final PartialModel BACKTANK_HOSE = block("backtank_hose/segment");
     public static final PartialModel BACKTANK_HOSE_KNOT = block("backtank_hose/knot");
@@ -38,6 +45,22 @@ public final class HosePartialModels {
     public static final PartialModel SUPER_SOAKER_COG = item("super_soaker/cog");
     public static final PartialModel SUPER_SOAKER_RUBBER = item("super_soaker/rubber");
     public static final PartialModel SUPER_SOAKER_TIP = item("super_soaker/tip");
+
+    public static PartialModel clamp(final DyeColor color) {
+        return CLAMPS.get(ClampColors.textured(color));
+    }
+
+    public static PartialModel largeClamp(final DyeColor color) {
+        return LARGE_CLAMPS.get(ClampColors.textured(color));
+    }
+
+    private static Map<String, PartialModel> dyed(final String prefix) {
+        final Map<String, PartialModel> models = new HashMap<>();
+        for (final String colour : ClampColors.COLOURS) {
+            models.put(colour, block(prefix + colour));
+        }
+        return models;
+    }
 
     private static PartialModel block(final String path) {
         return PartialModel.of(SimulatedHosesMod.asResource("block/" + path));

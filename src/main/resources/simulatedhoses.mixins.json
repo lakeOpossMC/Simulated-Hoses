@@ -5,12 +5,14 @@
 	"mixins": [
 		"MixinRopeItem",
 		"MixinRopeBreakParticles",
+		"MixinRopePhysicsObject",
 		"MixinEntityStepSound",
 		"MixinFlowingFluidDye",
 		"WolfCollarAccessor",
 		"CatCollarAccessor"
 	],
 	"client": [
+		"MixinValueSettingsClient",
 		"MixinHumanoidModelCarry",
 		"MixinBacktankArmorLayer",
 		"MixinBacktankRenderer",

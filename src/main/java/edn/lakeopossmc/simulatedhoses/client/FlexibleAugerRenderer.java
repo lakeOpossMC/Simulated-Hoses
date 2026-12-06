@@ -243,7 +243,10 @@ public final class FlexibleAugerRenderer {
         final SuperByteBuffer segmentModel = CachedBuffers.partial(HosePartialModels.FLEXIBLE_AUGER_SEGMENT, AllBlocks.ROPE.getDefaultState());
         final TextureAtlasSprite knotSprite = minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(KNOT_TEXTURE);
 
-        final UUID hovered = FlexibleAugerClientHandler.hovered();
+        final UUID clampAimed = ClampPlacementClient.outlinedLine();
+        final boolean clampOutline = clampAimed != null && AUGERS.containsKey(clampAimed);
+        final UUID hovered = clampOutline ? clampAimed : FlexibleAugerClientHandler.hovered();
+        final int outlineColor = clampOutline ? 0xFF000000 | ClampPlacementClient.outlineColor() : 0x66000000;
         float[] hoveredPose = null;
         Quaternionf hoveredStart = null;
         Quaternionf hoveredEnd = null;
@@ -281,7 +284,7 @@ public final class FlexibleAugerRenderer {
         }
         buffers.endBatch(RenderType.cutout());
         if (hoveredPose != null) {
-            drawOutline(ps, buffers.getBuffer(RenderType.lines()), hoveredPose, hoveredSegments, hoveredStart, hoveredEnd);
+            drawOutline(ps, buffers.getBuffer(RenderType.lines()), hoveredPose, hoveredSegments, hoveredStart, hoveredEnd, outlineColor);
             buffers.endBatch(RenderType.lines());
         }
     }
@@ -368,7 +371,7 @@ public final class FlexibleAugerRenderer {
     //#endregion
 
     private static void drawOutline(final PoseStack ps, final VertexConsumer lines, final float[] pose, final int segments,
-                                    @Nullable final Quaternionf startFrame, @Nullable final Quaternionf endFrame) {
+                                    @Nullable final Quaternionf startFrame, @Nullable final Quaternionf endFrame, final int color) {
         final int count = segments * 2 + 2;
         final Vector3f[] points = new Vector3f[count];
         final Quaternionf[] frames = new Quaternionf[count];
@@ -401,26 +404,26 @@ public final class FlexibleAugerRenderer {
             for (final float[] corner : corners) {
                 frames[p].transform(a.set(corner[0], 0.0F, corner[1])).add(points[p]);
                 frames[p + 1].transform(b.set(corner[0], 0.0F, corner[1])).add(points[p + 1]);
-                line(lines, last2, a, b);
+                line(lines, last2, a, b, color);
             }
         }
         for (final int p : new int[]{0, count - 1}) {
             for (int c = 0; c < 4; c++) {
                 frames[p].transform(a.set(corners[c][0], 0.0F, corners[c][1])).add(points[p]);
                 frames[p].transform(b.set(corners[(c + 1) % 4][0], 0.0F, corners[(c + 1) % 4][1])).add(points[p]);
-                line(lines, last2, a, b);
+                line(lines, last2, a, b, color);
             }
         }
     }
 
-    private static void line(final VertexConsumer lines, final PoseStack.Pose pose, final Vector3f a, final Vector3f b) {
+    private static void line(final VertexConsumer lines, final PoseStack.Pose pose, final Vector3f a, final Vector3f b, final int color) {
         final Vector3f normal = new Vector3f(b).sub(a);
         if (normal.lengthSquared() < 1.0e-10F) {
             return;
         }
         normal.normalize();
-        lines.addVertex(pose.pose(), a.x, a.y, a.z).setColor(0.0F, 0.0F, 0.0F, 0.4F).setNormal(pose, normal.x, normal.y, normal.z);
-        lines.addVertex(pose.pose(), b.x, b.y, b.z).setColor(0.0F, 0.0F, 0.0F, 0.4F).setNormal(pose, normal.x, normal.y, normal.z);
+        lines.addVertex(pose.pose(), a.x, a.y, a.z).setColor(color).setNormal(pose, normal.x, normal.y, normal.z);
+        lines.addVertex(pose.pose(), b.x, b.y, b.z).setColor(color).setNormal(pose, normal.x, normal.y, normal.z);
     }
 
     private static void drawKnot(final PoseStack ps, final VertexConsumer vb, final TextureAtlasSprite sprite,

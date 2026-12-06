@@ -18,6 +18,9 @@ import dev.simulated_team.simulated.content.physics_staff.PhysicsStaffServerHand
 import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerPortBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticAugerConnectorBlockEntity;
+import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
+import edn.lakeopossmc.simulatedhoses.clamp.LargeClamps;
+import edn.lakeopossmc.simulatedhoses.clamp.HoseClamp;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -81,6 +84,7 @@ public final class FlexibleAuger {
     final double[] poses;
     final AugerSlot[] slots;
     final boolean[] cogs;
+    public final List<LargeClamp> clamps = new ArrayList<>();
 
     //#region // --- WHILE BUILT --- //
     @Nullable
@@ -92,6 +96,7 @@ public final class FlexibleAuger {
     final Vector3d endAnchor = new Vector3d();
     final Vector3d startFacing = new Vector3d(0.0, 1.0, 0.0);
     final Vector3d endFacing = new Vector3d(0.0, 1.0, 0.0);
+    private boolean missingClamps;
     //#endregion
 
     FlexibleAuger(final UUID id, final BlockPos start, final BlockPos end, final int segments, final double[] poses) {
@@ -247,7 +252,7 @@ public final class FlexibleAuger {
             FlexibleAugerShape.layOut(a.world, a.worldFacing, b.world, b.worldFacing, this.segments, this.poses, obstruction(level));
         }
 
-        final double knotTwist = this.spreadTwist(a, b);
+        final double[] knotTwists = this.spreadTwist(level, a, b);
 
         final List<BoxPhysicsObject> boxes = new ArrayList<>(this.segments);
         for (int i = 0; i < this.segments; i++) {
@@ -271,11 +276,18 @@ public final class FlexibleAuger {
         boolean joined = this.joinEnd(pipeline, a, this.boxes.getFirst(), 0, -1)
                 && this.joinEnd(pipeline, b, this.boxes.getLast(), this.segments - 1, 1);
         for (int i = 1; i < this.boxes.size() && joined; i++) {
-            joined = this.joinKnot(pipeline, this.boxes.get(i - 1), this.boxes.get(i), knotTwist);
+            joined = this.joinKnot(pipeline, this.boxes.get(i - 1), this.boxes.get(i), knotTwists[i]);
         }
         if (!joined) {
             this.unbuild();
             return false;
+        }
+        this.missingClamps = false;
+        for (final LargeClamp clamp : this.clamps) {
+            if (!this.joinClamp(level, pipeline, clamp)) {
+                this.unbuild();
+                return false;
+            }
         }
         this.refreshAnchors(a, b);
         this.strained = 0;
@@ -312,6 +324,39 @@ public final class FlexibleAuger {
         return true;
     }
 
+    private boolean joinClamp(final ServerLevel level, final PhysicsPipeline pipeline, final LargeClamp clamp) {
+        if (clamp.segment < 0 || clamp.segment >= this.boxes.size()) {
+            return true;
+        }
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        ServerSubLevel body = null;
+        if (container != null && container.inBounds(clamp.support)) {
+            if (!(Sable.HELPER.getContaining(level, clamp.support) instanceof final ServerSubLevel server)) {
+                this.missingClamps = true;
+                return true;
+            }
+            body = server;
+        }
+        final Quaterniond bodyOrientation = body == null ? new Quaterniond() : new Quaterniond(body.logicalPose().orientation());
+        final HoseClamp.Placed local = clamp.local();
+        final Quaterniond segmentOrientation = FlexibleAugerShape.orientation(this.poses, clamp.segment, new Quaterniond());
+        final Quaterniond worldFrame = squareTo(new Quaterniond(bodyOrientation).mul(local.orientation()), segmentOrientation);
+        final Quaterniond supportFrame = bodyOrientation.conjugate(new Quaterniond()).mul(worldFrame);
+
+        final GenericConstraintHandle joint = pipeline.addConstraint(body, this.boxes.get(clamp.segment), new GenericConstraintConfiguration(
+                local.center(), new Vector3d(), supportFrame, IDENTITY, EnumSet.allOf(ConstraintJointAxis.class)));
+        if (joint == null) {
+            return false;
+        }
+        joint.setContactsEnabled(false);
+        this.joints.add(joint);
+        return true;
+    }
+
+    public boolean isMissingClamps() {
+        return this.missingClamps;
+    }
+
     private boolean joinKnot(final PhysicsPipeline pipeline, final BoxPhysicsObject below, final BoxPhysicsObject above, final double twist) {
         final double reach = FlexibleAugerShape.SEGMENT_HALF_LENGTH + FlexibleAugerShape.KNOT_LENGTH / 2.0;
         final GenericConstraintConfiguration config = new GenericConstraintConfiguration(
@@ -327,33 +372,89 @@ public final class FlexibleAuger {
     }
 
     //#region // --- TWIST --- //
-    private double spreadTwist(final Anchor a, final Anchor b) {
+    private static Quaterniond squareTo(final Quaterniondc clampWorld, final Quaterniondc segmentOrientation) {
+        final Quaterniond nearest = new Quaterniond();
+        double best = -1.0;
+        for (int flip = 0; flip < 2; flip++) {
+            for (int quarter = 0; quarter < 4; quarter++) {
+                final Quaterniond candidate = new Quaterniond(clampWorld).rotateX(flip * Math.PI).rotateY(quarter * Math.PI / 2.0);
+                final double closeness = Math.abs(candidate.dot(segmentOrientation));
+                if (closeness > best) {
+                    best = closeness;
+                    nearest.set(candidate);
+                }
+            }
+        }
+        return nearest;
+    }
+
+    @Nullable
+    private Quaterniond clampFrame(final ServerLevel level, final LargeClamp clamp, final Quaterniondc segmentOrientation) {
+        Quaterniond bodyOrientation = new Quaterniond();
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container != null && container.inBounds(clamp.support)) {
+            if (!(Sable.HELPER.getContaining(level, clamp.support) instanceof final ServerSubLevel server)) {
+                return null;
+            }
+            bodyOrientation = new Quaterniond(server.logicalPose().orientation());
+        }
+        return squareTo(bodyOrientation.mul(clamp.local().orientation()), segmentOrientation);
+    }
+
+    private double[] spreadTwist(final ServerLevel level, final Anchor a, final Anchor b) {
         final int count = this.segments;
         final Quaterniond[] orientations = new Quaterniond[count];
         for (int i = 0; i < count; i++) {
             orientations[i] = FlexibleAugerShape.orientation(this.poses, i, new Quaterniond());
         }
+
+        final boolean[] held = new boolean[count];
+        for (final LargeClamp clamp : this.clamps) {
+            if (clamp.segment < 0 || clamp.segment >= count || held[clamp.segment]) {
+                continue;
+            }
+            final Quaterniond frame = this.clampFrame(level, clamp, orientations[clamp.segment]);
+            if (frame != null) {
+                orientations[clamp.segment].set(frame);
+                held[clamp.segment] = true;
+            }
+        }
+
         final double[] twists = new double[count + 1];
         twists[0] = quarterRemainder(twist(a.square(-1), orientations[0]));
         for (int k = 1; k < count; k++) {
             twists[k] = twist(orientations[k - 1], orientations[k]);
         }
         twists[count] = quarterRemainder(twist(orientations[count - 1], b.square(1)));
-        double total = 0.0;
-        for (final double twist : twists) {
-            total += twist;
+
+        final double[] knotTwists = new double[count + 1];
+        int from = -1;
+        for (int to = 0; to <= count; to++) {
+            if (to < count && !held[to]) {
+                continue;
+            }
+            double total = 0.0;
+            for (int k = from + 1; k <= to; k++) {
+                total += twists[k];
+            }
+            final double share = total / (to - from);
+            double turn = 0.0;
+            for (int i = from + 1; i < to; i++) {
+                turn += share - twists[i];
+                orientations[i].rotateY(turn);
+            }
+            for (int k = from + 1; k <= to; k++) {
+                knotTwists[k] = share;
+            }
+            from = to;
         }
-        final double share = total / (count + 1);
 
         final Vector3d position = new Vector3d();
-        double turn = 0.0;
         for (int i = 0; i < count; i++) {
-            turn += share - twists[i];
-            orientations[i].rotateY(turn);
             FlexibleAugerShape.position(this.poses, i, position);
             FlexibleAugerShape.write(this.poses, i, position, orientations[i]);
         }
-        return share;
+        return knotTwists;
     }
 
     private static double twist(final Quaterniondc from, final Quaterniondc to) {
@@ -553,6 +654,14 @@ public final class FlexibleAuger {
 
     FlexibleAuger resized(final ServerLevel level, final double[] poses, final int shift) {
         final FlexibleAuger resized = new FlexibleAuger(this.id, this.start, this.end, poses.length / 7, poses);
+        for (final LargeClamp clamp : this.clamps) {
+            final LargeClamp moved = clamp.shifted(shift);
+            if (moved.segment >= 0 && moved.segment < resized.segments) {
+                resized.clamps.add(moved);
+            } else {
+                LargeClamps.popOff(level, clamp, null);
+            }
+        }
         for (int i = 0; i < this.segments; i++) {
             final int to = i + shift;
             if (to >= 0 && to < resized.segments) {
@@ -801,6 +910,9 @@ public final class FlexibleAuger {
         }
         tag.put("Items", items);
         tag.putByteArray("Cogs", this.cogBytes());
+        if (!this.clamps.isEmpty()) {
+            tag.put("Clamps", LargeClamp.saveAll(this.clamps));
+        }
         return tag;
     }
 
@@ -825,6 +937,7 @@ public final class FlexibleAuger {
         for (int i = 0; i < Math.min(cogs.length, auger.segments); i++) {
             auger.cogs[i] = cogs[i] != 0;
         }
+        auger.clamps.addAll(LargeClamp.loadAll(tag.getList("Clamps", Tag.TAG_COMPOUND)));
         return auger;
     }
     //#endregion
