@@ -17,6 +17,24 @@
       "simulatedhoses:funnel_gulp_muffled_4"
     ]
   },
+  "clamp_place": {
+    "subtitle": "subtitles.simulatedhoses.clamp_place",
+    "sounds": [
+      "simulatedhoses:clamp_place1",
+      "simulatedhoses:clamp_place2",
+      "simulatedhoses:clamp_place3",
+      "simulatedhoses:clamp_place4"
+    ]
+  },
+  "clamp_break": {
+    "subtitle": "subtitles.simulatedhoses.clamp_break",
+    "sounds": [
+      "simulatedhoses:clamp_break1",
+      "simulatedhoses:clamp_break2",
+      "simulatedhoses:clamp_break3",
+      "simulatedhoses:clamp_break4"
+    ]
+  },
   "funnel_clog": {
     "subtitle": "subtitles.simulatedhoses.funnel_clog",
     "sounds": [

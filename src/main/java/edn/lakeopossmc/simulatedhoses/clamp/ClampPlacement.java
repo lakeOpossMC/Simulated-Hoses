@@ -8,6 +8,7 @@ import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerLeve
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRopeStrand;
 import edn.lakeopossmc.simulatedhoses.HoseFeedback;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
+import edn.lakeopossmc.simulatedhoses.HoseSoundEvents;
 import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -99,7 +100,7 @@ public final class ClampPlacement {
             player.getItemInHand(hand).shrink(1);
         }
         final Vector3d at = placed.center();
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 1.1F);
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_PLACE.get(), SoundSource.BLOCKS, 2.0F, 1.1F);
     }
 
     public static void breakClamp(final ServerPlayer player, final ClampBreakPacket request) {

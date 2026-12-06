@@ -3,9 +3,9 @@ package edn.lakeopossmc.simulatedhoses.clamp;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRopeStrand;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
+import edn.lakeopossmc.simulatedhoses.HoseSoundEvents;
 import edn.lakeopossmc.simulatedhoses.hose.HoseHolderBehavior;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -156,7 +156,7 @@ public final class HoseClamps {
     //#region // --- LETTING GO --- //
     public static void popOff(final Level level, final HoseClamp clamp, @Nullable final Player player) {
         final Vector3d at = clamp.placed(level).center();
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1.0F, 1.1F);
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_BREAK.get(), SoundSource.BLOCKS, 2.0F, 1.1F);
         final ItemStack stack = ClampColors.stack(HoseItems.CLAMP.get(), clamp.color);
         if (player != null) {
             if (!player.hasInfiniteMaterials()) {

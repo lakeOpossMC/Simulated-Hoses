@@ -4,11 +4,11 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import edn.lakeopossmc.simulatedhoses.HoseFeedback;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
+import edn.lakeopossmc.simulatedhoses.HoseSoundEvents;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAuger;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -77,7 +77,7 @@ public final class LargeClamps {
             player.getItemInHand(hand).shrink(1);
         }
         final Vector3d at = placed.center();
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 0.9F);
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_PLACE.get(), SoundSource.BLOCKS, 2.0F, 0.9F);
     }
 
     public static void breakClamp(final ServerPlayer player, final ClampBreakPacket request) {
@@ -137,7 +137,7 @@ public final class LargeClamps {
     // * Drops the clamp where it was
     public static void popOff(final Level level, final LargeClamp clamp, @Nullable final Player player) {
         final Vector3d at = clamp.placed(level).center();
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1.0F, 0.9F);
+        level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_BREAK.get(), SoundSource.BLOCKS, 2.0F, 0.9F);
         final ItemStack stack = ClampColors.stack(HoseItems.LARGE_CLAMP.get(), clamp.color);
         if (player != null) {
             if (!player.hasInfiniteMaterials()) {

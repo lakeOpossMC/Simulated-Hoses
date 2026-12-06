@@ -84,5 +84,7 @@
   "simulatedhoses.goggles.fluid_pressure": "Fluid Pressure:",
 
   "subtitles.simulatedhoses.funnel_gulp": "Funnel gulps",
-  "subtitles.simulatedhoses.funnel_clog": "Funnel strains"
+  "subtitles.simulatedhoses.funnel_clog": "Funnel strains",
+  "subtitles.simulatedhoses.clamp_place": "Clamp bolted on",
+  "subtitles.simulatedhoses.clamp_break": "Clamp un-bolted"
 }
