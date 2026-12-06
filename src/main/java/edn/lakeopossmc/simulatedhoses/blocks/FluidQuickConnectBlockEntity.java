@@ -53,6 +53,7 @@ import java.util.WeakHashMap;
 public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements HoseEndpoint, IHaveGoggleInformation, ConnectorDock, PairablePort {
 
     private static final double PORT_SURFACE = 9.0 / 16.0 - 0.5;
+    private static final float PAIRED_EXTENSION = 1.0F;
     private static final double CAPTURE_RANGE = 0.5;
     private static final double CAPTURE_COS = Math.cos(Math.toRadians(40.0));
     private static final double STILL_FACING_COS = 0.5;
@@ -551,7 +552,7 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
     //#region // --- CLIENT ANIMATION --- //
     private void tickAnimation() {
         final boolean retracted = this.isRetracted();
-        final float extenderTarget = retracted ? -2.0F : 0.0F;
+        final float extenderTarget = retracted ? -2.0F : this.pairing.isPaired() ? PAIRED_EXTENSION : 0.0F;
         final float portTarget = retracted ? -1.9F : 0.0F;
         if (!this.animationStarted) {
             this.extender = this.extenderPrevious = extenderTarget;
@@ -734,7 +735,13 @@ public class FluidQuickConnectBlockEntity extends SmartBlockEntity implements Ho
 
     @Override
     public Vec3 getPairFacePosition() {
-        return this.getPortPosition();
+        final Vec3 port = this.getPortPosition();
+        if (!this.pairing.isPaired()) {
+            return port;
+        }
+        final Direction facing = this.getFacing();
+        final double out = PAIRED_EXTENSION / 16.0;
+        return port.add(facing.getStepX() * out, facing.getStepY() * out, facing.getStepZ() * out);
     }
 
     @Override
