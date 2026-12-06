@@ -53,7 +53,9 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 // --- LOOKING AT AND TAKING DOWN FLEXIBLE AUGERS --- //
@@ -76,7 +78,11 @@ public final class FlexibleAugerClientHandler {
     private static int hoveredSegment = -1;
     private static boolean goggles;
     private static int hoverTicks;
-    private static int indicatorCooldown;
+    private static final Map<SegmentKey, Long> LAST_INDICATED = new HashMap<>();
+    private static final int MAX_REMEMBERED = 256;
+
+    private record SegmentKey(UUID auger, int segment) {
+    }
 
     public static void register(final IEventBus modEventBus) {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> tick());
@@ -112,16 +118,28 @@ public final class FlexibleAugerClientHandler {
         // * Each segment is its own thing to look at
         if (hovered == null || !hovered.equals(before) || hoveredSegment != segmentBefore) {
             hoverTicks = 0;
-            indicatorCooldown = 0;
         }
         if (hovered == null) {
             return;
         }
         hoverTicks++;
-        if (goggles && hoveredSegment >= 0 && --indicatorCooldown <= 0) {
-            indicatorCooldown = INDICATOR_INTERVAL;
-            spawnIndicators(minecraft.level, hovered, hoveredSegment);
+        if (goggles && hoveredSegment >= 0 && !minecraft.isPaused()) {
+            tickIndicators(minecraft.level, hovered, hoveredSegment);
         }
+    }
+
+    private static void tickIndicators(final ClientLevel level, final UUID auger, final int segment) {
+        final long now = level.getGameTime();
+        final SegmentKey key = new SegmentKey(auger, segment);
+        final Long last = LAST_INDICATED.get(key);
+        if (last != null && now - last < INDICATOR_INTERVAL && now >= last) {
+            return;
+        }
+        if (LAST_INDICATED.size() >= MAX_REMEMBERED) {
+            LAST_INDICATED.values().removeIf(time -> now - time >= INDICATOR_INTERVAL || now < time);
+        }
+        LAST_INDICATED.put(key, now);
+        spawnIndicators(level, auger, segment);
     }
 
     @Nullable
