@@ -2,6 +2,7 @@ package edn.lakeopossmc.simulatedhoses.auger;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
+import dev.ryanhcode.sable.api.physics.PhysicsPipelineBody;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintConfiguration;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintHandle;
@@ -97,6 +98,7 @@ public final class FlexibleAuger {
     final Vector3d startFacing = new Vector3d(0.0, 1.0, 0.0);
     final Vector3d endFacing = new Vector3d(0.0, 1.0, 0.0);
     private boolean missingClamps;
+    private boolean[] held = new boolean[0];
     //#endregion
 
     FlexibleAuger(final UUID id, final BlockPos start, final BlockPos end, final int segments, final double[] poses) {
@@ -277,28 +279,61 @@ public final class FlexibleAuger {
         }
 
         final PhysicsPipeline pipeline = system.getPipeline();
-        boolean joined = this.joinEnd(pipeline, a, this.boxes.getFirst(), 0, -1)
-                && this.joinEnd(pipeline, b, this.boxes.getLast(), this.segments - 1, 1);
-        for (int i = 1; i < this.boxes.size() && joined; i++) {
-            joined = this.joinKnot(pipeline, this.boxes.get(i - 1), this.boxes.get(i), knotTwists[i]);
+        this.missingClamps = false;
+        final Mount[] mounts = new Mount[this.segments];
+        for (int i = 0; i < this.segments; i++) {
+            mounts[i] = new Mount(this.boxes.get(i), new Vector3d(), new Quaterniond());
+        }
+        for (final LargeClamp clamp : this.clamps) {
+            final Mount mount = this.clampMount(level, clamp);
+            if (mount != null) {
+                mounts[clamp.segment] = mount;
+            }
+        }
+        this.held = new boolean[this.segments];
+        for (int i = 0; i < this.segments; i++) {
+            this.held[i] = mounts[i].clamped();
+        }
+
+        boolean joined = this.joinEnd(pipeline, a, mounts[0], 0, -1)
+                && this.joinEnd(pipeline, b, mounts[this.segments - 1], this.segments - 1, 1);
+        for (int i = 1; i < this.segments && joined; i++) {
+            joined = this.joinKnot(pipeline, mounts[i - 1], mounts[i], knotTwists[i]);
+        }
+        for (int i = 0; i < this.segments && joined; i++) {
+            joined = this.joinClamp(pipeline, i, mounts[i]);
+        }
+        for (int i = 0; i < this.segments && joined; i++) {
+            if (!mounts[i].clamped()) {
+                continue;
+            }
+            final BoxPhysicsObject box = this.boxes.get(i);
+            if (i > 0) {
+                joined = this.ignoreContacts(pipeline, this.boxes.get(i - 1), new Vector3d(), box);
+            }
+            if (joined && i < this.segments - 1 && !mounts[i + 1].clamped()) {
+                joined = this.ignoreContacts(pipeline, this.boxes.get(i + 1), new Vector3d(), box);
+            }
+            if (joined && i == 0 && a.body != null) {
+                joined = this.ignoreContacts(pipeline, a.body, a.local, box);
+            }
+            if (joined && i == this.segments - 1 && b.body != null && b.body != a.body) {
+                joined = this.ignoreContacts(pipeline, b.body, b.local, box);
+            }
         }
         if (!joined) {
             this.unbuild();
             return false;
-        }
-        this.missingClamps = false;
-        for (final LargeClamp clamp : this.clamps) {
-            if (!this.joinClamp(level, pipeline, clamp)) {
-                this.unbuild();
-                return false;
-            }
         }
         this.refreshAnchors(a, b);
         this.strained = 0;
         return true;
     }
 
-    private boolean joinEnd(final PhysicsPipeline pipeline, final Anchor anchor, final BoxPhysicsObject box, final int segment, final int side) {
+    private boolean joinEnd(final PhysicsPipeline pipeline, final Anchor anchor, final Mount mount, final int segment, final int side) {
+        if (mount.body() == anchor.body) {
+            return true;
+        }
         final double half = FlexibleAugerShape.KNOT_LENGTH / 2.0;
         final Vector3d onConnector = new Vector3d(anchor.local).add(anchor.facing.getStepX() * half, anchor.facing.getStepY() * half, anchor.facing.getStepZ() * half);
         final Vector3d onSegment = new Vector3d(0.0, side * (FlexibleAugerShape.SEGMENT_HALF_LENGTH + half), 0.0);
@@ -312,32 +347,47 @@ public final class FlexibleAuger {
 
         final GenericConstraintHandle joint;
         if (side < 0) {
-            joint = pipeline.addConstraint(anchor.body, box, new GenericConstraintConfiguration(
-                    onConnector, onSegment, connectorFrame, IDENTITY, EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z)));
+            joint = pipeline.addConstraint(anchor.body, mount.body(), new GenericConstraintConfiguration(
+                    onConnector, mount.point(onSegment), connectorFrame, mount.frame(IDENTITY), EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z)));
         } else {
-            joint = pipeline.addConstraint(box, anchor.body, new GenericConstraintConfiguration(
-                    onSegment, onConnector, IDENTITY, connectorFrame, EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z)));
+            joint = pipeline.addConstraint(mount.body(), anchor.body, new GenericConstraintConfiguration(
+                    mount.point(onSegment), onConnector, mount.frame(IDENTITY), connectorFrame, EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z)));
         }
         if (joint == null) {
             return false;
         }
-        if (anchor.body != null) {
+        if (anchor.body != null || mount.clamped()) {
             joint.setContactsEnabled(false);
         }
         this.tuneKnot(joint);
         return true;
     }
 
-    private boolean joinClamp(final ServerLevel level, final PhysicsPipeline pipeline, final LargeClamp clamp) {
+    private record Mount(@Nullable PhysicsPipelineBody body, Vector3d position, Quaterniond orientation) {
+        private boolean clamped() {
+            return !(this.body instanceof BoxPhysicsObject);
+        }
+
+        private Vector3d point(final Vector3dc local) {
+            return this.orientation.transform(new Vector3d(local)).add(this.position);
+        }
+
+        private Quaterniond frame(final Quaterniondc local) {
+            return new Quaterniond(this.orientation).mul(local);
+        }
+    }
+
+    @Nullable
+    private Mount clampMount(final ServerLevel level, final LargeClamp clamp) {
         if (clamp.segment < 0 || clamp.segment >= this.boxes.size()) {
-            return true;
+            return null;
         }
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         ServerSubLevel body = null;
         if (container != null && container.inBounds(clamp.support)) {
             if (!(Sable.HELPER.getContaining(level, clamp.support) instanceof final ServerSubLevel server)) {
                 this.missingClamps = true;
-                return true;
+                return null;
             }
             body = server;
         }
@@ -345,10 +395,15 @@ public final class FlexibleAuger {
         final HoseClamp.Placed local = clamp.local();
         final Quaterniond segmentOrientation = FlexibleAugerShape.orientation(this.poses, clamp.segment, new Quaterniond());
         final Quaterniond worldFrame = squareTo(new Quaterniond(bodyOrientation).mul(local.orientation()), segmentOrientation);
-        final Quaterniond supportFrame = bodyOrientation.conjugate(new Quaterniond()).mul(worldFrame);
+        return new Mount(body, local.center(), bodyOrientation.conjugate(new Quaterniond()).mul(worldFrame));
+    }
 
-        final GenericConstraintHandle joint = pipeline.addConstraint(body, this.boxes.get(clamp.segment), new GenericConstraintConfiguration(
-                local.center(), new Vector3d(), supportFrame, IDENTITY, EnumSet.allOf(ConstraintJointAxis.class)));
+    private boolean joinClamp(final PhysicsPipeline pipeline, final int segment, final Mount mount) {
+        if (!mount.clamped()) {
+            return true;
+        }
+        final GenericConstraintHandle joint = pipeline.addConstraint(mount.body(), this.boxes.get(segment), new GenericConstraintConfiguration(
+                mount.position(), new Vector3d(), mount.orientation(), IDENTITY, EnumSet.allOf(ConstraintJointAxis.class)));
         if (joint == null) {
             return false;
         }
@@ -357,16 +412,40 @@ public final class FlexibleAuger {
         return true;
     }
 
+    // * Free joint, only there to turn off collisions between the two
+    private boolean ignoreContacts(final PhysicsPipeline pipeline, final PhysicsPipelineBody other, final Vector3dc onOther, final BoxPhysicsObject box) {
+        final GenericConstraintHandle joint = pipeline.addConstraint(other, box, new GenericConstraintConfiguration(
+                new Vector3d(onOther), new Vector3d(), IDENTITY, IDENTITY, EnumSet.noneOf(ConstraintJointAxis.class)));
+        if (joint == null) {
+            return false;
+        }
+        joint.setContactsEnabled(false);
+        this.joints.add(joint);
+        return true;
+    }
+
+    public boolean isClamped(final int segment) {
+        for (final LargeClamp clamp : this.clamps) {
+            if (clamp.segment == segment) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean isMissingClamps() {
         return this.missingClamps;
     }
 
-    private boolean joinKnot(final PhysicsPipeline pipeline, final BoxPhysicsObject below, final BoxPhysicsObject above, final double twist) {
+    private boolean joinKnot(final PhysicsPipeline pipeline, final Mount below, final Mount above, final double twist) {
+        if (below.body() == above.body()) {
+            return true;
+        }
         final double reach = FlexibleAugerShape.SEGMENT_HALF_LENGTH + FlexibleAugerShape.KNOT_LENGTH / 2.0;
         final GenericConstraintConfiguration config = new GenericConstraintConfiguration(
-                new Vector3d(0.0, reach, 0.0), new Vector3d(0.0, -reach, 0.0), IDENTITY, new Quaterniond().rotationY(-twist),
-                EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z));
-        final GenericConstraintHandle joint = pipeline.addConstraint(below, above, config);
+                below.point(new Vector3d(0.0, reach, 0.0)), above.point(new Vector3d(0.0, -reach, 0.0)), below.frame(IDENTITY),
+                above.frame(new Quaterniond().rotationY(-twist)), EnumSet.of(ConstraintJointAxis.LINEAR_X, ConstraintJointAxis.LINEAR_Z));
+        final GenericConstraintHandle joint = pipeline.addConstraint(below.body(), above.body(), config);
         if (joint == null) {
             return false;
         }
@@ -517,6 +596,7 @@ public final class FlexibleAuger {
             }
         }
         this.boxes.clear();
+        this.held = new boolean[0];
         this.system = null;
     }
     //#endregion
@@ -547,6 +627,9 @@ public final class FlexibleAuger {
         final Vector3d linearChange = new Vector3d();
         final Vector3d angularChange = new Vector3d();
         for (int i = 0; i < count; i++) {
+            if (i < this.held.length && this.held[i]) {
+                continue;
+            }
             neighbours.zero();
             neighbourSpin.zero();
             int n = 0;

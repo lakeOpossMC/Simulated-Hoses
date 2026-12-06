@@ -413,7 +413,7 @@ public final class LineGrabHandler {
         final FlexibleAuger auger = auger(grab);
         final BoxPhysicsObject box = auger == null ? null : auger.segmentBody(grab.index);
         final Vector3d point = grabbedPoint(grab);
-        if (box == null || point == null) {
+        if (box == null || point == null || auger.isClamped(grab.index)) {
             grab.removeJoint();
             return;
         }

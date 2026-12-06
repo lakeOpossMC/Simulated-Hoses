@@ -10,6 +10,8 @@ import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerPacket;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerShape;
 import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlockEntity;
+import edn.lakeopossmc.simulatedhoses.clamp.HoseClamp;
+import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
 import net.createmod.catnip.animation.AnimationTickHolder;
 import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
@@ -269,7 +271,7 @@ public final class FlexibleAugerRenderer {
             final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             final LiveEnd start = liveEnd(level, shown.start, partialTick);
             final LiveEnd end = liveEnd(level, shown.end, partialTick);
-            follow(pose, segments, start, end);
+            follow(pose, segments, start, end, pins(level, LargeClampRenderer.clamps(entry.getKey()), segments));
             shown.drawn = pose;
             final float[] relative = relativeTo(pose, segments, camera);
             drawAuger(level, ps, vb, segmentModel, knotSprite, frustum, camera, relative, segments, shown.cogs, lineSpin(level, shown),
@@ -726,24 +728,87 @@ public final class FlexibleAugerRenderer {
                 new Vector3f((float) direction.x, (float) direction.y, (float) direction.z), frame);
     }
 
-    private static void follow(final float[] pose, final int segments, @Nullable final LiveEnd start, @Nullable final LiveEnd end) {
-        final Vector3f startShift = new Vector3f();
-        final Vector3f endShift = new Vector3f();
+    private record Pin(Vector3f position, Quaternionf orientation) {
+    }
+
+    @Nullable
+    private static Pin[] pins(final ClientLevel level, final List<LargeClamp> clamps, final int segments) {
+        if (clamps.isEmpty()) {
+            return null;
+        }
+        final Pin[] pins = new Pin[segments];
+        for (final LargeClamp clamp : clamps) {
+            if (clamp.segment < 0 || clamp.segment >= segments) {
+                continue;
+            }
+            final HoseClamp.Placed placed = clamp.placed(level);
+            pins[clamp.segment] = new Pin(new Vector3f((float) placed.center().x, (float) placed.center().y, (float) placed.center().z),
+                    new Quaternionf(placed.orientation()));
+        }
+        return pins;
+    }
+
+    private static void follow(final float[] pose, final int segments, @Nullable final LiveEnd start, @Nullable final LiveEnd end, @Nullable final Pin[] pins) {
+        final float[] heldAt = new float[segments + 2];
+        final Vector3f[] shifts = new Vector3f[segments + 2];
+        int held = 0;
+        heldAt[held] = -0.5F;
+        shifts[held++] = start == null ? new Vector3f() : new Vector3f(start.position).sub(pose[0], pose[1], pose[2]);
+        if (pins != null) {
+            for (int s = 0; s < segments; s++) {
+                if (pins[s] != null) {
+                    heldAt[held] = s;
+                    shifts[held++] = new Vector3f(pins[s].position).sub(position(pose, s, new Vector3f()));
+                }
+            }
+        }
+        heldAt[held] = segments - 0.5F;
+        shifts[held++] = end == null ? new Vector3f() : new Vector3f(end.position).sub(pose[3], pose[4], pose[5]);
         if (start != null) {
-            startShift.set(start.position).sub(pose[0], pose[1], pose[2]);
             writeAnchor(pose, 0, 6, start);
         }
         if (end != null) {
-            endShift.set(end.position).sub(pose[3], pose[4], pose[5]);
             writeAnchor(pose, 3, 9, end);
         }
+
+        int next = 1;
+        final Vector3f shift = new Vector3f();
+        final Quaternionf orientation = new Quaternionf();
         for (int s = 0; s < segments; s++) {
-            final float along = (s + 0.5F) / segments;
+            while (heldAt[next] < s) {
+                next++;
+            }
+            final float from = heldAt[next - 1];
+            final float along = (s - from) / (heldAt[next] - from);
+            shifts[next - 1].lerp(shifts[next], along, shift);
             final int at = FlexibleAugerPacket.ANCHORS + s * 7;
-            pose[at] += startShift.x * (1.0F - along) + endShift.x * along;
-            pose[at + 1] += startShift.y * (1.0F - along) + endShift.y * along;
-            pose[at + 2] += startShift.z * (1.0F - along) + endShift.z * along;
+            pose[at] += shift.x;
+            pose[at + 1] += shift.y;
+            pose[at + 2] += shift.z;
+            if (pins != null && pins[s] != null) {
+                squareToClamp(pins[s].orientation, orientation(pose, s, orientation), orientation);
+                pose[at + 3] = orientation.x;
+                pose[at + 4] = orientation.y;
+                pose[at + 5] = orientation.z;
+                pose[at + 6] = orientation.w;
+            }
         }
+    }
+
+    private static void squareToClamp(final Quaternionf clamp, final Quaternionf segment, final Quaternionf dest) {
+        final Quaternionf nearest = new Quaternionf();
+        float best = -1.0F;
+        for (int flip = 0; flip < 2; flip++) {
+            for (int quarter = 0; quarter < 4; quarter++) {
+                final Quaternionf candidate = new Quaternionf(clamp).rotateX(flip * (float) Math.PI).rotateY(quarter * (float) Math.PI / 2.0F);
+                final float closeness = Math.abs(candidate.dot(segment));
+                if (closeness > best) {
+                    best = closeness;
+                    nearest.set(candidate);
+                }
+            }
+        }
+        dest.set(nearest);
     }
 
     private static void writeAnchor(final float[] pose, final int positionAt, final int facingAt, final LiveEnd end) {
