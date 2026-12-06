@@ -39,7 +39,10 @@ public final class LineAimMarker {
             return;
         }
         final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        final Vec3 point = ClampPlacementClient.markerPoint(minecraft, partialTick);
+        Vec3 point = ClampPlacementClient.markerPoint(minecraft, partialTick);
+        if (point == null) {
+            point = LineGrabClientHandler.grabPoint(minecraft, partialTick);
+        }
         if (point == null) {
             return;
         }

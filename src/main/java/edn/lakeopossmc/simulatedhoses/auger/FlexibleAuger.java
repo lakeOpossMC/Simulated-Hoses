@@ -188,6 +188,10 @@ public final class FlexibleAuger {
         return FlexibleAugerShape.position(this.poses, Mth.clamp(segment, 0, this.segments - 1), dest);
     }
 
+    public Quaterniond segmentOrientation(final int segment, final Quaterniond dest) {
+        return FlexibleAugerShape.orientation(this.poses, Mth.clamp(segment, 0, this.segments - 1), dest);
+    }
+
     public Vec3 middle() {
         final Vector3d middle = FlexibleAugerShape.position(this.poses, this.segments / 2, new Vector3d());
         return new Vec3(middle.x, middle.y, middle.z);

@@ -30,6 +30,7 @@ import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabPacket;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
+import edn.lakeopossmc.simulatedhoses.hose.LineTurnPacket;
 import edn.lakeopossmc.simulatedhoses.blocks.ConnectorSelfAssembly;
 import edn.lakeopossmc.simulatedhoses.blocks.SelfAssemblyKeyPacket;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampPlacePacket;
@@ -74,6 +75,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(HoseCommonEvents::registerCapabilities);
         modEventBus.addListener(HoseGrabPacket::register);
         modEventBus.addListener(LineGrabPacket::register);
+        modEventBus.addListener(LineTurnPacket::register);
         modEventBus.addListener(SelfAssemblyKeyPacket::register);
         modEventBus.addListener(ClampPlacePacket::register);
         modEventBus.addListener(PlantFoodCoating::registerPacket);

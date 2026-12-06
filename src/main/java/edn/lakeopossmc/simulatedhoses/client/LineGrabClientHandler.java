@@ -2,6 +2,8 @@ package edn.lakeopossmc.simulatedhoses.client;
 
 import com.simibubi.create.AllItems;
 import dev.ryanhcode.sable.Sable;
+import dev.simulated_team.simulated.index.SimKeys;
+import dev.simulated_team.simulated.service.SimConfigService;
 import dev.simulated_team.simulated.content.blocks.rope.strand.client.ClientLevelRopeManager;
 import dev.simulated_team.simulated.content.blocks.rope.strand.client.ClientRopePoint;
 import dev.simulated_team.simulated.content.blocks.rope.strand.client.ClientRopeStrand;
@@ -10,6 +12,7 @@ import dev.simulated_team.simulated.util.hold_interaction.BlockHoldInteraction;
 import dev.simulated_team.simulated.util.hold_interaction.HoldInteractionManager;
 import edn.lakeopossmc.simulatedhoses.hose.HoseGrabHandler;
 import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
+import edn.lakeopossmc.simulatedhoses.hose.LineTurnPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -50,6 +53,8 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
     private float distance = -1;
     private int keepAlive;
     private boolean waitForRelease;
+    private double turnYaw;
+    private double turnPitch;
 
     public static void noteHose(final ClientRopeStrand strand, final BlockPos owner) {
         HOSES.put(strand, owner.immutable());
@@ -158,6 +163,23 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
     }
 
     @Nullable
+    public static Vec3 grabPoint(final Minecraft minecraft, final float partialTick) {
+        final LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.level == null || minecraft.screen != null || HoldInteractionManager.isActive()
+                || player.isShiftKeyDown() || player.isUsingItem() || player.isSpectator() || getHandOrNull(player) == null) {
+            return null;
+        }
+        final Hit hit = pick(minecraft);
+        if (hit == null) {
+            return null;
+        }
+        if (hit.auger()) {
+            return ClampPlacementClient.segmentMiddle(minecraft.level, true, hit.line(), hit.index(), partialTick);
+        }
+        return hosePoint(minecraft.level, hit.line(), hit.index(), hit.fraction(), partialTick);
+    }
+
+    @Nullable
     private static double[] closest(final Vec3 origin, final Vec3 direction, final double length, final Vec3 a, final Vec3 b) {
         final Vec3 segment = b.subtract(a);
         final Vec3 offset = origin.subtract(a);
@@ -242,10 +264,26 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
             player.swinging = true;
             player.swingingArm = InteractionHand.MAIN_HAND;
         }
+        if (this.turnYaw != 0.0 || this.turnPitch != 0.0) {
+            PacketDistributor.sendToServer(new LineTurnPacket((float) this.turnYaw, (float) this.turnPitch));
+            this.turnYaw = 0.0;
+            this.turnPitch = 0.0;
+        }
         if (--this.keepAlive <= 0) {
             this.send(false);
         }
         return false;
+    }
+
+    @Override
+    public boolean activeOnMouseMove(final double yaw, final double pitch) {
+        if (this.held == null || !SimKeys.ROTATE_MODE.isPressed()) {
+            return false;
+        }
+        final double sensitivity = SimConfigService.INSTANCE.client().itemConfig.physicsStaffRotateSensitivity.get();
+        this.turnYaw += Math.toRadians(yaw) * sensitivity;
+        this.turnPitch += Math.toRadians(-pitch) * sensitivity;
+        return true;
     }
 
     @Nullable
@@ -287,6 +325,8 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
         }
         this.held = null;
         this.distance = -1;
+        this.turnYaw = 0.0;
+        this.turnPitch = 0.0;
         super.stop();
     }
 
