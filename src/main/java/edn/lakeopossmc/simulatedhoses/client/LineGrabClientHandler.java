@@ -67,16 +67,16 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
     //#region // --- PICKING --- //
     @Nullable
     public static Hit pick(final Minecraft minecraft) {
-        return pick(minecraft, false);
+        return pick(minecraft, false, false);
     }
 
     @Nullable
-    public static Hit pickHose(final Minecraft minecraft) {
-        return pick(minecraft, true);
+    public static Hit pickForClamp(final Minecraft minecraft, final boolean hosesOnly) {
+        return pick(minecraft, hosesOnly, true);
     }
 
     @Nullable
-    private static Hit pick(final Minecraft minecraft, final boolean hosesOnly) {
+    private static Hit pick(final Minecraft minecraft, final boolean hosesOnly, final boolean toTheEnds) {
         final LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null) {
             return null;
@@ -107,7 +107,7 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
                     || point.distanceTo(new Vec3(drawn[0], drawn[1], drawn[2])) < END_MARGIN
                     || point.distanceTo(new Vec3(drawn[3], drawn[4], drawn[5])) < END_MARGIN;
             nearest = auger.distanceSquared();
-            if (!nearEnd && !hosesOnly) {
+            if ((toTheEnds || !nearEnd) && !hosesOnly) {
                 best = new Hit(true, auger.id(), auger.index(), 0.0F, view.start(), point, auger.distanceSquared());
             }
         }
@@ -136,8 +136,8 @@ public class LineGrabClientHandler extends BlockHoldInteraction {
                 }
                 nearest = distanceSquared;
                 final Vec3 onLine = a.add(b.subtract(a).scale(along[1]));
-                if (onLine.distanceTo(toVec(points.get(0).position())) < END_MARGIN
-                        || onLine.distanceTo(toVec(points.get(count - 1).position())) < END_MARGIN) {
+                if (!toTheEnds && (onLine.distanceTo(toVec(points.get(0).position())) < END_MARGIN
+                        || onLine.distanceTo(toVec(points.get(count - 1).position())) < END_MARGIN)) {
                     best = null;
                     continue;
                 }

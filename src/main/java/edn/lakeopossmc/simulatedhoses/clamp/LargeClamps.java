@@ -23,7 +23,6 @@ import org.joml.Vector3d;
 
 // --- PLACING AND REMOVING LARGE CLAMPS, SERVER SIDE --- //
 public final class LargeClamps {
-    private static final double REACH_SLACK = 1.0;
 
     private LargeClamps() {
     }
@@ -42,7 +41,7 @@ public final class LargeClamps {
             return;
         }
         for (final LargeClamp other : auger.clamps) {
-            if (Math.abs(other.segment - segment) < HoseClamps.SPACING) {
+            if (Math.abs(other.segment - segment) < HoseClamps.AUGER_SPACING) {
                 refuse(player, "too_close");
                 return;
             }
@@ -61,7 +60,7 @@ public final class LargeClamps {
         final SubLevel subLevel = Sable.HELPER.getContaining(level, request.support());
         final HoseClamp.Placed placed = HoseClamp.place(subLevel == null ? null : subLevel.logicalPose(), point, request.face(), request.angle(), ClampPose.AUGER_CENTER);
 
-        final double reach = player.blockInteractionRange() + REACH_SLACK;
+        final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
         final Vec3 eye = player.getEyePosition();
         if (placed.center().distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
             refuse(player, "invalid");
@@ -95,7 +94,7 @@ public final class LargeClamps {
             if (clamp.id != request.clamp()) {
                 continue;
             }
-            final double reach = player.blockInteractionRange() + REACH_SLACK;
+            final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
             final Vec3 eye = player.getEyePosition();
             if (clamp.placed(level).center().distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
                 return;
@@ -122,7 +121,7 @@ public final class LargeClamps {
             if (clamp.id != request.clamp()) {
                 continue;
             }
-            final double reach = player.blockInteractionRange() + REACH_SLACK;
+            final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
             final Vec3 eye = player.getEyePosition();
             final Vector3d at = clamp.placed(level).center();
             if (at.distanceSquared(eye.x, eye.y, eye.z) > reach * reach || clamp.color == dye.getDyeColor()) {

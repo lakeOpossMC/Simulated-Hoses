@@ -40,6 +40,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 // --- EVERY FLEXIBLE AUGER IN A DIMENSION --- //
 public final class FlexibleAugers extends SavedData {
@@ -218,6 +220,22 @@ public final class FlexibleAugers extends SavedData {
             }
         }
         return null;
+    }
+
+    public void moveClamps(final Predicate<BlockPos> moving, final UnaryOperator<LargeClamp> move) {
+        for (final FlexibleAuger auger : this.augers.values()) {
+            boolean changed = false;
+            for (int i = 0; i < auger.clamps.size(); i++) {
+                final LargeClamp clamp = auger.clamps.get(i);
+                if (moving.test(clamp.support)) {
+                    auger.clamps.set(i, move.apply(clamp));
+                    changed = true;
+                }
+            }
+            if (changed) {
+                this.clampsChanged(auger);
+            }
+        }
     }
 
     public void clampRecoloured(final FlexibleAuger auger) {

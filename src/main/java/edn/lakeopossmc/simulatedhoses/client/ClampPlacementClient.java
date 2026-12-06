@@ -52,9 +52,11 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -64,6 +66,7 @@ import java.util.UUID;
 // --- PLACING A CLAMP, CLIENT SIDE --- //
 public final class ClampPlacementClient {
     private static final double TURN_PER_PIXEL = Math.toRadians(0.5);
+    private static final double PREVIEW_MARGIN = 0.05;
     private static final int VALID_COLOR = 0x6BE06B;
     private static final int INVALID_COLOR = 0xFF5555;
     private static final int TARGET_LINE_COLOR = 0xFFFFFF;
@@ -85,6 +88,9 @@ public final class ClampPlacementClient {
     private static UUID aimedLine;
     private static boolean aimedFits;
     private static int aimedSegment = -1;
+    private static BlockPos aimedOwner = BlockPos.ZERO;
+    @Nullable
+    private static String aimedProblem;
     private static boolean tipShowing;
 
     private ClampPlacementClient() {
@@ -175,9 +181,9 @@ public final class ClampPlacementClient {
         }
 
         if (selection == null) {
-            final LineGrabClientHandler.Hit hit = auger ? LineGrabClientHandler.pick(minecraft) : LineGrabClientHandler.pickHose(minecraft);
+            final LineGrabClientHandler.Hit hit = LineGrabClientHandler.pickForClamp(minecraft, !auger);
             if (hit == null || hit.auger() != auger) {
-                final LineGrabClientHandler.Hit any = LineGrabClientHandler.pick(minecraft);
+                final LineGrabClientHandler.Hit any = LineGrabClientHandler.pickForClamp(minecraft, false);
                 if (any != null && any.auger() != auger) {
                     event.setCanceled(true);
                     event.setSwingHand(false);
@@ -187,6 +193,11 @@ public final class ClampPlacementClient {
             }
             event.setCanceled(true);
             event.setSwingHand(false);
+            final String problem = problem(minecraft.level, auger, hit.line(), hit.index(), hit.owner());
+            if (problem != null) {
+                flash(player, "item.simulatedhoses.clamp." + problem);
+                return;
+            }
             selection = new Selection(auger, hit.line(), hit.index(), hit.owner());
             turnedAngle = null;
             turnedFace = null;
@@ -202,8 +213,9 @@ public final class ClampPlacementClient {
             cancelled(player);
             return;
         }
-        if (tooClose(minecraft.level)) {
-            flash(player, "item.simulatedhoses.clamp.too_close");
+        final String problem = selectionProblem(minecraft.level);
+        if (problem != null) {
+            flash(player, "item.simulatedhoses.clamp." + problem);
             return;
         }
         if (!fits(minecraft, target)) {
@@ -283,23 +295,26 @@ public final class ClampPlacementClient {
     }
 
     public static int outlineColor() {
-        return aimedFits ? TARGET_LINE_COLOR : INVALID_COLOR;
+        return aimedFits && aimedProblem == null ? TARGET_LINE_COLOR : INVALID_COLOR;
     }
 
     private static void aim(final Minecraft minecraft, final LocalPlayer player) {
         aimedLine = null;
+        aimedProblem = null;
         if (selection != null) {
             return;
         }
         final boolean auger = holdsLargeClamp(player);
-        final LineGrabClientHandler.Hit fits = auger ? LineGrabClientHandler.pick(minecraft) : LineGrabClientHandler.pickHose(minecraft);
+        final LineGrabClientHandler.Hit fits = LineGrabClientHandler.pickForClamp(minecraft, !auger);
         if (fits != null && fits.auger() == auger) {
             aimedLine = fits.line();
             aimedFits = true;
             aimedSegment = fits.index();
+            aimedOwner = fits.owner();
+            aimedProblem = problem(minecraft.level, auger, aimedLine, aimedSegment, aimedOwner);
             return;
         }
-        final LineGrabClientHandler.Hit any = LineGrabClientHandler.pick(minecraft);
+        final LineGrabClientHandler.Hit any = LineGrabClientHandler.pickForClamp(minecraft, false);
         if (any != null) {
             aimedLine = any.line();
             aimedFits = false;
@@ -316,6 +331,9 @@ public final class ClampPlacementClient {
             return;
         }
         tip.add(Component.translatable("simulatedhoses.clamp_actions.select_place", key(Component.keybind("key.use"), minecraft.options.keyUse.isDown())));
+        if (selection == null && aimedLine != null && aimedProblem != null) {
+            tip.add(Component.translatable("simulatedhoses.clamp_actions." + aimedProblem).withStyle(ChatFormatting.RED));
+        }
         if (selection != null) {
             tip.add(Component.translatable("simulatedhoses.clamp_actions.cancel",
                     key(Component.keybind("key.sneak"), minecraft.options.keyShift.isDown()),
@@ -324,8 +342,9 @@ public final class ClampPlacementClient {
                     key(Component.literal("Ctrl"), AllKeys.ctrlDown()),
                     key(Component.literal("Alt + Mouse"), AllKeys.altDown())));
             final Target target = target(minecraft);
-            if (tooClose(minecraft.level)) {
-                tip.add(Component.translatable("simulatedhoses.clamp_actions.too_close").withStyle(ChatFormatting.RED));
+            final String problem = selectionProblem(minecraft.level);
+            if (problem != null) {
+                tip.add(Component.translatable("simulatedhoses.clamp_actions." + problem).withStyle(ChatFormatting.RED));
             } else if (target != null && !fits(minecraft, target)) {
                 tip.add(Component.translatable("item.simulatedhoses.clamp.too_far").withStyle(ChatFormatting.RED));
             }
@@ -453,26 +472,40 @@ public final class ClampPlacementClient {
         return Sable.HELPER.projectOutOfSubLevel(level, new Vector3d(target.point().x, target.point().y, target.point().z));
     }
 
-    private static boolean tooClose(final Level level) {
-        if (selection == null) {
-            return false;
+    @Nullable
+    private static String selectionProblem(final Level level) {
+        return selection == null ? null : problem(level, selection.auger(), selection.line(), selection.segment(), selection.owner());
+    }
+
+    @Nullable
+    private static String problem(final Level level, final boolean auger, final UUID line, final int segment, final BlockPos owner) {
+        if (!auger) {
+            final ClientRopeStrand strand = ClientLevelRopeManager.getOrCreate(level).getStrand(line);
+            final List<ClientRopePoint> points = strand == null ? List.of() : strand.getPoints();
+            if (points.size() < 2 || !HoseClamp.canPlace(segment, points.size(), points.get(0).position().distance(points.get(1).position()), PREVIEW_MARGIN)) {
+                return "near_end";
+            }
         }
-        if (selection.auger()) {
-            for (final LargeClamp other : LargeClampRenderer.clamps(selection.line())) {
-                if (Math.abs(other.segment - selection.segment()) < HoseClamps.SPACING) {
+        return tooClose(level, auger, line, segment, owner) ? "too_close" : null;
+    }
+
+    private static boolean tooClose(final Level level, final boolean auger, final UUID line, final int segment, final BlockPos owner) {
+        if (auger) {
+            for (final LargeClamp other : LargeClampRenderer.clamps(line)) {
+                if (Math.abs(other.segment - segment) < HoseClamps.AUGER_SPACING) {
                     return true;
                 }
             }
             return false;
         }
-        final HoseHolderBehavior holder = HoseHolderBehavior.get(level, selection.owner());
-        final ClientRopeStrand strand = ClientLevelRopeManager.getOrCreate(level).getStrand(selection.line());
-        if (holder == null || strand == null || !selection.line().equals(holder.getClampedStrand())) {
+        final HoseHolderBehavior holder = HoseHolderBehavior.get(level, owner);
+        final ClientRopeStrand strand = ClientLevelRopeManager.getOrCreate(level).getStrand(line);
+        if (holder == null || strand == null || !line.equals(holder.getClampedStrand())) {
             return false;
         }
         final int count = strand.getPoints().size();
         for (final HoseClamp other : holder.getClamps()) {
-            if (Math.abs(other.segment(count) - selection.segment()) < HoseClamps.SPACING) {
+            if (Math.abs(other.segment(count) - segment) < HoseClamps.HOSE_SPACING) {
                 return true;
             }
         }
@@ -480,38 +513,102 @@ public final class ClampPlacementClient {
     }
 
     private static boolean fits(final Minecraft minecraft, final Target target) {
-        if (selection == null || minecraft.level == null || tooClose(minecraft.level)) {
+        if (selection == null || minecraft.level == null || selectionProblem(minecraft.level) != null) {
             return false;
         }
         final Vector3d line = ghostOrientation(minecraft.level, target).transform(new Vector3d(selection.auger() ? ClampPose.AUGER_CENTER : ClampPose.HOSE_CENTER)
                 .sub(ClampPose.BACK_CENTER)).add(ghostMount(minecraft.level, target));
+        final LocalPlayer player = minecraft.player;
+        final double reach = player == null ? 0.0 : player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK - PREVIEW_MARGIN;
+        final Vec3 eye = player == null ? Vec3.ZERO : player.getEyePosition();
+        if (player == null || line.distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
+            return false;
+        }
         return selection.auger() ? reachesAuger(line) : reachesHose(minecraft.level, line);
     }
 
     public static void render(final RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || selection == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
         final Level level = minecraft.level;
-        final Target target = target(minecraft);
-        if (level == null || target == null) {
+        final LocalPlayer player = minecraft.player;
+        if (level == null || player == null || clampHand(player) == null) {
             return;
         }
-
-        final Quaterniond orientation = ghostOrientation(level, target);
-        final Vector3d mount = ghostMount(level, target);
-        final int color = fits(minecraft, target) ? VALID_COLOR : INVALID_COLOR;
-
         final Vec3 camera = event.getCamera().getPosition();
-        final PoseStack ms = event.getPoseStack();
-        ms.pushPose();
-        ms.translate(mount.x - camera.x, mount.y - camera.y, mount.z - camera.z);
-        ms.mulPose(new Quaternionf(orientation));
-        ms.translate(-ClampPose.BACK_CENTER.x(), -ClampPose.BACK_CENTER.y(), -ClampPose.BACK_CENTER.z());
+        final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        final Target target = selection == null ? null : target(minecraft);
 
-        final BakedModel model = selection.auger() ? HosePartialModels.largeClamp(ClampColors.DEFAULT).get() : HosePartialModels.clamp(ClampColors.DEFAULT).get();
-        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        if (selection != null) {
+            final Vector3d back = target == null ? null : ghostOrientation(level, target).transform(new Vector3d(0.0, 0.0, 1.0));
+            lineGhost(event.getPoseStack(), camera, level, selection.auger(), selection.line(), selection.segment(), back,
+                    selectionProblem(level) != null ? INVALID_COLOR : VALID_COLOR, partialTick);
+        } else if (aimedLine != null && aimedFits) {
+            lineGhost(event.getPoseStack(), camera, level, holdsLargeClamp(player), aimedLine, aimedSegment, null,
+                    aimedProblem != null ? INVALID_COLOR : VALID_COLOR, partialTick);
+        }
+
+        if (selection != null && target != null) {
+            ghost(event.getPoseStack(), camera, ghostMount(level, target), ghostOrientation(level, target), ClampPose.BACK_CENTER, selection.auger(),
+                    fits(minecraft, target) ? VALID_COLOR : INVALID_COLOR);
+        }
+    }
+
+    private static void lineGhost(final PoseStack ms, final Vec3 camera, final Level level, final boolean auger, final UUID line, final int segment,
+                                  @Nullable final Vector3d wantedBack, final int color, final float partialTick) {
+        final Vec3 middle = segmentMiddle(level, auger, line, segment, partialTick);
+        if (middle == null) {
+            return;
+        }
+        final Vector3d center = new Vector3d(middle.x, middle.y, middle.z);
+        final Vector3d back = wantedBack != null ? new Vector3d(wantedBack) : new Vector3d(center).sub(camera.x, camera.y, camera.z);
+        final Vector3d along;
+        if (auger) {
+            final FlexibleAugerRenderer.View view = FlexibleAugerRenderer.view(line);
+            if (view == null || view.drawn() == null) {
+                return;
+            }
+            final Quaternionf frame = FlexibleAugerRenderer.segmentOrientation(view.drawn(), segment, new Quaternionf());
+            final Quaterniond segmentFrame = new Quaterniond(frame.x, frame.y, frame.z, frame.w);
+            along = segmentFrame.transform(new Vector3d(0.0, 1.0, 0.0));
+            Vector3d best = null;
+            for (final Vector3d side : new Vector3d[]{new Vector3d(1, 0, 0), new Vector3d(-1, 0, 0), new Vector3d(0, 0, 1), new Vector3d(0, 0, -1)}) {
+                segmentFrame.transform(side);
+                if (best == null || side.dot(back) > best.dot(back)) {
+                    best = side;
+                }
+            }
+            back.set(best);
+        } else {
+            final Vec3 a = LineGrabClientHandler.hosePoint(level, line, segment, 0.0F, partialTick);
+            final Vec3 b = LineGrabClientHandler.hosePoint(level, line, segment, 1.0F, partialTick);
+            if (a == null || b == null || a.distanceToSqr(b) < 1.0E-8) {
+                return;
+            }
+            along = new Vector3d(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
+            flatten(back, along);
+            if (back.lengthSquared() < 1.0E-6) {
+                back.set(Math.abs(along.y) < 0.9 ? new Vector3d(0.0, 1.0, 0.0) : new Vector3d(1.0, 0.0, 0.0));
+                flatten(back, along);
+            }
+        }
+        back.normalize();
+        final Vector3d side = along.cross(back, new Vector3d());
+        final Quaterniond orientation = new Quaterniond().setFromNormalized(new Matrix3d(side, along, back));
+        ghost(ms, camera, center, orientation, auger ? ClampPose.AUGER_CENTER : ClampPose.HOSE_CENTER, auger, color);
+    }
+
+    private static void ghost(final PoseStack ms, final Vec3 camera, final Vector3d at, final Quaterniond orientation, final Vector3dc pivot,
+                              final boolean auger, final int color) {
+        ms.pushPose();
+        ms.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
+        ms.mulPose(new Quaternionf(orientation));
+        ms.translate(-pivot.x(), -pivot.y(), -pivot.z());
+
+        final BakedModel model = auger ? HosePartialModels.largeClamp(ClampColors.DEFAULT).get() : HosePartialModels.clamp(ClampColors.DEFAULT).get();
+        final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         final VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         final RandomSource random = RandomSource.create(42L);
         for (final Direction side : SIDES) {
@@ -562,7 +659,7 @@ public final class ClampPlacementClient {
         }
         final Vector3d spot = new Vector3d(points.get(selection.segment()).position())
                 .lerp(points.get(selection.segment() + 1).position(), 0.5);
-        return spot.distance(hose) <= ClampPose.MAX_HOSE_REACH;
+        return spot.distance(hose) <= ClampPose.MAX_HOSE_REACH - PREVIEW_MARGIN;
     }
 
     private static boolean reachesAuger(final Vector3d center) {
@@ -571,7 +668,7 @@ public final class ClampPlacementClient {
             return true;
         }
         final Vector3f spot = FlexibleAugerRenderer.segmentPosition(view.drawn(), selection.segment(), new Vector3f());
-        return center.distance(spot.x, spot.y, spot.z) <= ClampPose.MAX_AUGER_REACH;
+        return center.distance(spot.x, spot.y, spot.z) <= ClampPose.MAX_AUGER_REACH - PREVIEW_MARGIN;
     }
 
     //#endregion

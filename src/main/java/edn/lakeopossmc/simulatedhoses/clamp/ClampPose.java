@@ -16,6 +16,7 @@ import org.joml.Vector3dc;
 // --- WHERE AND HOW A CLAMP SITS --- //
 public final class ClampPose {
     public static final double MAX_HOSE_REACH = 2.0;
+    public static final double PLAYER_REACH_SLACK = 1.0;
 
     public static final Vector3dc HOSE_CENTER = new Vector3d(0.5, 0.5, 0.75);
     public static final Vector3dc AUGER_CENTER = new Vector3d(0.5, 0.5, 11.0 / 16.0);

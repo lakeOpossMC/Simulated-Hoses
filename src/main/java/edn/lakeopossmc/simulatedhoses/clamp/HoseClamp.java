@@ -43,8 +43,18 @@ public final class HoseClamp {
         this.color = color;
     }
 
+    public HoseClamp moved(final BlockPos support, final Vec3 mount, final Direction face, final float angle) {
+        return new HoseClamp(this.id, this.fromEnd, support, mount, face, angle, this.flipped, this.color);
+    }
+
     public int segment(final int pointCount) {
         return pointCount - 1 - this.fromEnd;
+    }
+
+    public static final double MIN_FIRST_SEGMENT = 0.5;
+
+    public static boolean canPlace(final int segment, final int pointCount, final double firstSegment, final double margin) {
+        return canHold(segment, pointCount) && (segment > 1 || firstSegment >= MIN_FIRST_SEGMENT + margin);
     }
 
     public static boolean canHold(final int segment, final int pointCount) {

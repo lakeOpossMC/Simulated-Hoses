@@ -95,6 +95,7 @@ public class HoseHolderBehavior extends RopeStrandHolderBehavior {
             this.lendClamps();
             super.tick();
             if (!this.clamps.isEmpty()) {
+                HoseClamps.track(this);
                 HoseClamps.serverTick(serverLevel, this);
             }
             return;
@@ -132,6 +133,10 @@ public class HoseHolderBehavior extends RopeStrandHolderBehavior {
         }
         if (!clientPacket) {
             this.lendClamps();
+            if (!this.clamps.isEmpty() && !(this.blockEntity.getLevel() != null && this.blockEntity.getLevel().isClientSide)) {
+                HoseClamps.track(this);
+                HoseClamps.rebuild(this);
+            }
         }
     }
     //#endregion

@@ -6,6 +6,7 @@
 		"MixinRopeItem",
 		"MixinRopeBreakParticles",
 		"MixinRopePhysicsObject",
+		"MixinSubLevelAssemblyHelper",
 		"MixinEntityStepSound",
 		"MixinFlowingFluidDye",
 		"WolfCollarAccessor",

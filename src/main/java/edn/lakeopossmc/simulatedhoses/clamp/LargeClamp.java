@@ -38,6 +38,10 @@ public final class LargeClamp {
         this.color = color;
     }
 
+    public LargeClamp moved(final BlockPos support, final Vec3 mount, final Direction face, final float angle) {
+        return new LargeClamp(this.id, this.segment, support, mount, face, angle, this.color);
+    }
+
     public LargeClamp shifted(final int shift) {
         return new LargeClamp(this.id, this.segment + shift, this.support, this.mount, this.face, this.angle, this.color);
     }

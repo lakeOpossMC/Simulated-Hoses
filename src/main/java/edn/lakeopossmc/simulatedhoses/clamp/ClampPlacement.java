@@ -25,7 +25,6 @@ import java.util.List;
 
 // --- PLACING AND REMOVING CLAMPS, SERVER SIDE --- //
 public final class ClampPlacement {
-    private static final double REACH_SLACK = 1.0;
 
     private ClampPlacement() {
     }
@@ -47,14 +46,14 @@ public final class ClampPlacement {
         final List<Vector3d> points = strand.getPoints();
         final int count = points.size();
         final int segment = request.segment();
-        if (!HoseClamp.canHold(segment, count)) {
-            refuse(player, "invalid");
+        if (count < 2 || !HoseClamp.canPlace(segment, count, points.get(0).distance(points.get(1)), 0.0)) {
+            refuse(player, "near_end");
             return;
         }
         final Vector3d hoseSpot = new Vector3d(points.get(segment)).lerp(points.get(segment + 1), 0.5);
         if (strand.getUUID().equals(owner.getClampedStrand())) {
             for (final HoseClamp other : owner.getClamps()) {
-                if (Math.abs(other.segment(count) - segment) < HoseClamps.SPACING) {
+                if (Math.abs(other.segment(count) - segment) < HoseClamps.HOSE_SPACING) {
                     refuse(player, "too_close");
                     return;
                 }
@@ -78,7 +77,7 @@ public final class ClampPlacement {
         //#endregion
 
         //#region // --- RULES --- //
-        final double reach = player.blockInteractionRange() + REACH_SLACK;
+        final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
         final Vec3 eye = player.getEyePosition();
         if (placed.center().distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
             refuse(player, "invalid");
@@ -116,7 +115,7 @@ public final class ClampPlacement {
             if (clamp.id != request.clamp()) {
                 continue;
             }
-            final double reach = player.blockInteractionRange() + REACH_SLACK;
+            final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
             final Vec3 eye = player.getEyePosition();
             if (clamp.placed(level).center().distanceSquared(eye.x, eye.y, eye.z) > reach * reach) {
                 return;
@@ -141,7 +140,7 @@ public final class ClampPlacement {
             if (clamp.id != request.clamp()) {
                 continue;
             }
-            final double reach = player.blockInteractionRange() + REACH_SLACK;
+            final double reach = player.blockInteractionRange() + ClampPose.PLAYER_REACH_SLACK;
             final Vec3 eye = player.getEyePosition();
             final Vector3d at = clamp.placed(level).center();
             if (at.distanceSquared(eye.x, eye.y, eye.z) > reach * reach || clamp.color == dye.getDyeColor()) {

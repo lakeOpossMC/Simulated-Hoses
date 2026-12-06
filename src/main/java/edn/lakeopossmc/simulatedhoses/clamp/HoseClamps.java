@@ -25,12 +25,14 @@ import java.util.WeakHashMap;
 
 // --- CLAMPED HOSES --- //
 public final class HoseClamps {
-    public static final int SPACING = 3;
+    public static final int HOSE_SPACING = 2;
+    public static final int AUGER_SPACING = 1;
 
     private static final int RETRY_TICKS = 20;
     private static final double FLIP_MARGIN = 0.25;
 
     private static final Set<HoseHolderBehavior> REBUILD = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<HoseHolderBehavior> CLAMPED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private HoseClamps() {
     }
@@ -51,7 +53,7 @@ public final class HoseClamps {
             int last = 0;
             for (final HoseClamp clamp : clamps) {
                 final int segment = clamp.segment(pointCount);
-                if (!HoseClamp.canHold(segment, pointCount) || (!joints.isEmpty() && segment - last < 2)) {
+                if (!HoseClamp.canHold(segment, pointCount) || (!joints.isEmpty() && segment - last < HOSE_SPACING)) {
                     continue;
                 }
                 joints.add(clamp.joint(level, segment));
@@ -63,6 +65,14 @@ public final class HoseClamps {
 
     public static void rebuild(final HoseHolderBehavior holder) {
         REBUILD.add(holder);
+    }
+
+    public static void track(final HoseHolderBehavior holder) {
+        CLAMPED.add(holder);
+    }
+
+    public static List<HoseHolderBehavior> tracked() {
+        return new ArrayList<>(CLAMPED);
     }
 
     public static void physicsTick(final SubLevelPhysicsSystem physicsSystem, final double timeStep) {
