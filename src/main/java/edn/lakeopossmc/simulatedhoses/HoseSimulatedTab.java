@@ -25,6 +25,8 @@ public final class HoseSimulatedTab {
             "white", "light_gray", "gray", "black");
 
     public static void register() {
+        addItem(HoseItems.CLAMP.get());
+        addItem(HoseItems.LARGE_CLAMP.get());
         addItem(HoseItems.HOSE_WINCH.get());
         addItem(HoseItems.HOSE_CONNECTOR.get());
         addItem(HoseItems.MAGNETIC_HOSE_CONNECTOR.get());
@@ -35,8 +37,6 @@ public final class HoseSimulatedTab {
         addItem(HoseItems.NETHERITE_FLUID_BACKTANK.get());
         addItem(HoseItems.NETHERITE_DUAL_FLUID_BACKTANK.get());
         addItem(HoseItems.HOSE_COUPLER.get());
-        addItem(HoseItems.CLAMP.get());
-        addItem(HoseItems.LARGE_CLAMP.get());
         addItem(HoseItems.FLEXIBLE_AUGER_CONNECTOR.get());
         addItem(HoseItems.MAGNETIC_AUGER_CONNECTOR.get());
         addItem(HoseItems.FLEXIBLE_AUGER_PORT.get());
