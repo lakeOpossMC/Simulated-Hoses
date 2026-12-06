@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "dye_depot"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "simulatedhoses:auger_clamp",
+  "ingredients": [
+    {
+      "tag": "c:plates/iron"
+    },
+    {
+      "tag": "c:nuggets/iron"
+    },
+    {
+      "tag": "c:nuggets/iron"
+    },
+    {
+      "item": "dye_depot:indigo_wool"
+    }
+  ],
+  "result": {
+    "id": "simulatedhoses:auger_clamp",
+    "count": 2,
+    "components": {
+      "simulatedhoses:clamp_color": "indigo"
+    }
+  }
+}

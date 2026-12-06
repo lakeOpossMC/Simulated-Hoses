@@ -1,0 +1,6 @@
+{
+  "parent": "simulatedhoses:item/clamp_display",
+  "textures": {
+    "2": "simulatedhoses:block/clamp/dyed/clamp_cushion_coral"
+  }
+}
