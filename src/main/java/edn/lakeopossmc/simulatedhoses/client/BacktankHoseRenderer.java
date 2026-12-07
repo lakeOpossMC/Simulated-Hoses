@@ -7,6 +7,7 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.fluids.FluidFX;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.StowedSoakers;
+import edn.lakeopossmc.simulatedhoses.compat.ragdoll.SableRagdolls;
 import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,7 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -141,15 +143,24 @@ public final class BacktankHoseRenderer {
         renderer.addLayer(new Layer<>(renderer));
     }
 
-    private static final class Layer<T extends Player, M extends EntityModel<T>> extends RenderLayer<T, M> {
+    private static final class Layer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
         private Layer(final RenderLayerParent<T, M> parent) {
             super(parent);
         }
 
         @Override
-        public void render(final PoseStack ms, final MultiBufferSource buffer, final int light, final T player, final float limbSwing,
+        public void render(final PoseStack ms, final MultiBufferSource buffer, final int light, final T entity, final float limbSwing,
                            final float limbSwingAmount, final float partialTick, final float ageInTicks, final float netHeadYaw, final float headPitch) {
-            if (player.getPose() == Pose.SLEEPING || !hasHose(player) || !(this.getParentModel() instanceof final HumanoidModel<?> model)) {
+            if (!(entity instanceof final Player player)) {
+                return;
+            }
+            final String ragdollPart = SableRagdolls.drawingPart();
+            if (ragdollPart != null && !ragdollPart.equals("TORSO")) {
+                return;
+            }
+            final boolean ragdolled = ragdollPart != null;
+            final EntityModel<?> drawn = ragdolled ? SableRagdolls.drawingModel() : this.getParentModel();
+            if (player.getPose() == Pose.SLEEPING || !hasHose(player) || !(drawn instanceof final HumanoidModel<?> model)) {
                 SOAKER_ENDS.remove(player);
                 return;
             }
@@ -163,7 +174,7 @@ public final class BacktankHoseRenderer {
             final Vector3f[] ends = new Vector3f[3];
             boolean holding = false;
             for (int hand = 0; hand < 2; hand++) {
-                if (held != null && held[hand] != null && held[hand].frame() == frame) {
+                if (held != null && held[hand] != null && frame - held[hand].frame() <= (ragdolled ? 1 : 0)) {
                     ends[hand] = held[hand].point();
                     holding = true;
                 }
@@ -179,10 +190,12 @@ public final class BacktankHoseRenderer {
             // * The pieces of the player the hose bumps into, each a box in its own space
             final List<Obstacle> obstacles = new ArrayList<>();
             obstacles.add(Obstacle.of(ms, model.body, -4, 0, -2, 4, 12, 2));
-            obstacles.add(Obstacle.of(ms, model.rightLeg, -2, 0, -2, 2, 12, 2));
-            obstacles.add(Obstacle.of(ms, model.leftLeg, -2, 0, -2, 2, 12, 2));
-            obstacles.add(Obstacle.of(ms, model.rightArm, -3, -2, -2, 1, 10, 2));
-            obstacles.add(Obstacle.of(ms, model.leftArm, -1, -2, -2, 3, 10, 2));
+            if (!ragdolled) {
+                obstacles.add(Obstacle.of(ms, model.rightLeg, -2, 0, -2, 2, 12, 2));
+                obstacles.add(Obstacle.of(ms, model.leftLeg, -2, 0, -2, 2, 12, 2));
+                obstacles.add(Obstacle.of(ms, model.rightArm, -3, -2, -2, 1, 10, 2));
+                obstacles.add(Obstacle.of(ms, model.leftArm, -1, -2, -2, 3, 10, 2));
+            }
 
             // * The backtank and its side tank
             ms.pushPose();
@@ -213,7 +226,9 @@ public final class BacktankHoseRenderer {
                 }
                 final float side = !fromMiddle || toBody.transformPosition(new Vector3f(ends[i])).x >= 0.0F ? 1.0F : -1.0F;
                 final Vec3 hip = world(body.transformPosition(new Vector3f(HIP).mul(side, 1.0F, 1.0F)), camera);
-                ropes[i].step(start, hip, world(ends[i], camera), player.getPosition(partialTick), obstacles, camera, player.getY());
+                final Vec3 feet = player.getPosition(partialTick);
+                ropes[i].step(start, hip, world(ends[i], camera), ragdolled ? start : feet, obstacles, camera,
+                        ragdolled ? Double.NEGATIVE_INFINITY : ropes[i].floor(feet.y, player.onGround()));
                 final List<Vector3f> points = new ArrayList<>();
                 for (final Vec3 point : ropes[i].points) {
                     points.add(toLocal.transformPosition(new Vector3f(
@@ -324,6 +339,12 @@ public final class BacktankHoseRenderer {
         private final Vec3[] previous = new Vec3[POINTS];
         private long lastNanos;
         private Vec3 playerAt;
+        private double floor = Double.NaN;
+
+        private double floor(final double feet, final boolean onGround) {
+            this.floor = onGround || Double.isNaN(this.floor) ? feet : Math.min(this.floor, feet);
+            return this.floor;
+        }
 
         private void step(final Vec3 start, final Vec3 hip, final Vec3 end, final Vec3 playerAt, final List<Obstacle> obstacles,
                           final Vec3 camera, final double groundY) {
