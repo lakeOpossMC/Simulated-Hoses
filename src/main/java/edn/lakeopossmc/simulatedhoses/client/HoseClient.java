@@ -88,6 +88,7 @@ public final class HoseClient {
             SimClickInteractions.register(new LineGrabClientHandler());
         }));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> HoseCouplerClientHandler.tick());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClampStrain.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> SelfAssemblyKeyClient.tick());
         NeoForge.EVENT_BUS.addListener(ClampPlacementClient::onInteract);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ClampPlacementClient::tick);
@@ -115,6 +116,7 @@ public final class HoseClient {
             LineGrabClientHandler.clientReset();
             ClampRenderer.clientReset();
             LargeClampRenderer.clientReset();
+            ClampStrain.clientReset();
             SelfAssemblyKeyClient.reset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
