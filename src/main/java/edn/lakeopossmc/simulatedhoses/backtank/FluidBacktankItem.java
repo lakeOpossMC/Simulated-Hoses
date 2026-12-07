@@ -39,6 +39,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -146,8 +147,13 @@ public class FluidBacktankItem extends BacktankItem {
     public boolean overrideOtherStackedOnMe(final ItemStack stack, final ItemStack other, final Slot slot, final ClickAction action,
                                             final Player player, final SlotAccess access) {
         final BacktankTanks tanks = tanks(stack);
+        final int[] order = tanks.order();
+        final IFluidHandler[] from = new IFluidHandler[order.length];
+        for (int i = 0; i < order.length; i++) {
+            from[i] = tanks.tank(order[i]);
+        }
         return FluidDeposits.pour(stack, tanks, other, action, player, access)
-                || FluidDeposits.draw(stack, tanks, tanks.drainable(), other, action, player, access);
+                || FluidDeposits.draw(stack, from, other, action, player, access);
     }
 
     @Override

@@ -2,7 +2,6 @@ package edn.lakeopossmc.simulatedhoses.items;
 
 import com.simibubi.create.content.fluids.transfer.GenericItemEmptying;
 import com.simibubi.create.content.fluids.transfer.GenericItemFilling;
-import edn.lakeopossmc.simulatedhoses.backtank.BacktankTanks;
 import net.createmod.catnip.data.Pair;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -51,7 +50,7 @@ public final class FluidDeposits {
     }
 
     // * The other way round
-    public static boolean draw(final ItemStack target, final BacktankTanks tanks, final int[] from, final ItemStack carried,
+    public static boolean draw(final ItemStack target, final IFluidHandler[] from, final ItemStack carried,
                                final ClickAction action, final Player player, final SlotAccess carriedAccess) {
         if (action != ClickAction.SECONDARY || carried.isEmpty() || target.getCount() != 1) {
             return false;
@@ -60,8 +59,8 @@ public final class FluidDeposits {
         if (!GenericItemFilling.canItemBeFilled(level, carried)) {
             return false;
         }
-        for (final int tank : from) {
-            final FluidStack available = tanks.getFluidInTank(tank);
+        for (final IFluidHandler tank : from) {
+            final FluidStack available = tank.getFluidInTank(0);
             if (available.isEmpty()) {
                 continue;
             }
@@ -69,7 +68,10 @@ public final class FluidDeposits {
             if (required <= 0 || required > available.getAmount()) {
                 continue;
             }
-            final FluidStack drained = tanks.tank(tank).drain(required, IFluidHandler.FluidAction.EXECUTE);
+            if (tank.drain(required, IFluidHandler.FluidAction.SIMULATE).getAmount() < required) {
+                continue;
+            }
+            final FluidStack drained = tank.drain(required, IFluidHandler.FluidAction.EXECUTE);
             if (drained.getAmount() < required) {
                 continue;
             }

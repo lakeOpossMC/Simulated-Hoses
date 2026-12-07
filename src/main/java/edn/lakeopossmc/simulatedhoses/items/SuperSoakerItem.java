@@ -83,11 +83,12 @@ public class SuperSoakerItem extends Item implements CustomArmPoseItem {
         return stack.getOrDefault(HoseDataComponents.SOAKER_FLUID, SimpleFluidContent.EMPTY).copy();
     }
 
-    // * Right-clicking a fluid item onto it in the inventory pours it in
+    // * Right-clicking a fluid item onto it in the inventory pours it in; an empty one takes fluid out
     @Override
     public boolean overrideOtherStackedOnMe(final ItemStack stack, final ItemStack other, final Slot slot, final ClickAction action,
                                             final Player player, final SlotAccess access) {
-        return FluidDeposits.pour(stack, tank(stack), other, action, player, access);
+        return FluidDeposits.pour(stack, tank(stack), other, action, player, access)
+                || FluidDeposits.draw(stack, new IFluidHandler[]{tank(stack)}, other, action, player, access);
     }
 
     @Override
