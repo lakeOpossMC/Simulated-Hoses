@@ -68,6 +68,9 @@ public final class LargeClampRenderer {
 
         for (final Map.Entry<UUID, List<LargeClamp>> entry : CLAMPS.entrySet()) {
             for (final LargeClamp clamp : entry.getValue()) {
+                if (ClampPose.supportMissing(level, clamp.support)) {
+                    continue;
+                }
                 final HoseClamp.Placed placed = clamp.placed(level);
                 final Vector3d center = placed.center();
                 ClampRenderer.noteAuger(entry.getKey(), clamp.id, center, placed.orientation(), level.getGameTime());

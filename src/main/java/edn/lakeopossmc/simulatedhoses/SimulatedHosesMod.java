@@ -33,6 +33,7 @@ import edn.lakeopossmc.simulatedhoses.hose.LineGrabPacket;
 import edn.lakeopossmc.simulatedhoses.hose.LineTurnPacket;
 import edn.lakeopossmc.simulatedhoses.blocks.ConnectorSelfAssembly;
 import edn.lakeopossmc.simulatedhoses.blocks.SelfAssemblyKeyPacket;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampSupports;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampPlacePacket;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampStrainPacket;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -111,6 +112,7 @@ public class SimulatedHosesMod {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> StowedSoakers.forget(event));
         NeoForge.EVENT_BUS.addListener(ConnectorSelfAssembly::forget);
         SableEventPlatform.INSTANCE.onPhysicsTick(HoseCommonEvents::onPhysicsTick);
+        SableEventPlatform.INSTANCE.onSubLevelContainerReady(ClampSupports::register);
 
         if (dist.isClient()) {
             HoseClient.init(modEventBus);

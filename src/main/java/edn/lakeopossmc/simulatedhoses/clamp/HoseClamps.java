@@ -1,5 +1,7 @@
 package edn.lakeopossmc.simulatedhoses.clamp;
 
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRopeStrand;
 import edn.lakeopossmc.simulatedhoses.HoseConfig;
@@ -131,6 +133,13 @@ public final class HoseClamps {
         while (it.hasNext()) {
             final HoseClamp clamp = it.next();
             boolean drop = !HoseClamp.canHold(clamp.segment(count), count);
+            if (!drop && ClampPose.supportGone(level, clamp.support)) {
+                it.remove();
+                final int at = clamp.segment(count);
+                popOff(level, clamp, new Vector3d(points.get(at)).add(points.get(at + 1)).mul(0.5), null);
+                changed = true;
+                continue;
+            }
             if (!drop && level.isLoaded(clamp.support)) {
                 final BlockState support = level.getBlockState(clamp.support);
                 drop = support.getCollisionShape(level, clamp.support).isEmpty();
@@ -232,6 +241,27 @@ public final class HoseClamps {
     }
 
     //#region // --- LETTING GO --- //
+    public static void supportRemoved(final ServerLevel level, final SubLevel subLevel) {
+        for (final HoseHolderBehavior holder : tracked()) {
+            if (holder.blockEntity.isRemoved() || holder.blockEntity.getLevel() != level) {
+                continue;
+            }
+            boolean changed = false;
+            for (final Iterator<HoseClamp> it = holder.getClamps().iterator(); it.hasNext(); ) {
+                final HoseClamp clamp = it.next();
+                if (Sable.HELPER.getContaining(level, clamp.support) == subLevel) {
+                    it.remove();
+                    popOff(level, clamp, null);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                holder.clampsChanged();
+                rebuild(holder);
+            }
+        }
+    }
+
     public static void rip(final Level level, final HoseClamp clamp) {
         final Vector3d at = clamp.placed(level).center();
         level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_SNAP.get(), SoundSource.BLOCKS, 2.0F, 1.1F);
@@ -239,7 +269,10 @@ public final class HoseClamps {
     }
 
     public static void popOff(final Level level, final HoseClamp clamp, @Nullable final Player player) {
-        final Vector3d at = clamp.placed(level).center();
+        popOff(level, clamp, clamp.placed(level).center(), player);
+    }
+
+    private static void popOff(final Level level, final HoseClamp clamp, final Vector3d at, @Nullable final Player player) {
         level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_BREAK.get(), SoundSource.BLOCKS, 2.0F, 1.1F);
         final ItemStack stack = ClampColors.stack(HoseItems.CLAMP.get(), clamp.color);
         if (player != null) {

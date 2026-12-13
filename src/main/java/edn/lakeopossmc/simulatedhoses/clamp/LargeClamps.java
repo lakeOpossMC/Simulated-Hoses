@@ -136,7 +136,10 @@ public final class LargeClamps {
 
     // * Drops the clamp where it was
     public static void popOff(final Level level, final LargeClamp clamp, @Nullable final Player player) {
-        final Vector3d at = clamp.placed(level).center();
+        popOff(level, clamp, clamp.placed(level).center(), player);
+    }
+
+    public static void popOff(final Level level, final LargeClamp clamp, final Vector3d at, @Nullable final Player player) {
         level.playSound(null, at.x, at.y, at.z, HoseSoundEvents.CLAMP_BREAK.get(), SoundSource.BLOCKS, 2.0F, 0.9F);
         final ItemStack stack = ClampColors.stack(HoseItems.LARGE_CLAMP.get(), clamp.color);
         if (player != null) {

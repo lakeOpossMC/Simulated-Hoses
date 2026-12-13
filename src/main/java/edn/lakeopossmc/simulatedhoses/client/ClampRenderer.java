@@ -62,7 +62,7 @@ public final class ClampRenderer {
 
         for (final HoseClamp clamp : clamps) {
             final int segment = clamp.segment(count);
-            if (!HoseClamp.canHold(segment, count)) {
+            if (!HoseClamp.canHold(segment, count) || ClampPose.supportMissing(level, clamp.support)) {
                 continue;
             }
             final HoseClamp.Placed placed = clamp.placed(level);
@@ -103,7 +103,7 @@ public final class ClampRenderer {
         }
         for (final HoseClamp clamp : holder.getClamps()) {
             final int segment = clamp.segment(count);
-            if (!HoseClamp.canHold(segment, count)) {
+            if (!HoseClamp.canHold(segment, count) || ClampPose.supportMissing(level, clamp.support)) {
                 continue;
             }
             final HoseClamp.Placed placed = clamp.placed(level);

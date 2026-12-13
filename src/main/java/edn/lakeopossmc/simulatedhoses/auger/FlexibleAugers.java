@@ -1,5 +1,7 @@
 package edn.lakeopossmc.simulatedhoses.auger;
 
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -16,6 +18,7 @@ import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampPose;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampStrainPacket;
 import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
 import edn.lakeopossmc.simulatedhoses.clamp.LargeClamps;
@@ -252,11 +255,34 @@ public final class FlexibleAugers extends SavedData {
         this.setDirty();
     }
 
+    public void supportRemoved(final ServerLevel level, final SubLevel subLevel) {
+        for (final FlexibleAuger auger : this.augers.values()) {
+            boolean changed = false;
+            for (final Iterator<LargeClamp> it = auger.clamps.iterator(); it.hasNext(); ) {
+                final LargeClamp clamp = it.next();
+                if (Sable.HELPER.getContaining(level, clamp.support) == subLevel) {
+                    it.remove();
+                    LargeClamps.popOff(level, clamp, null);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                this.clampsChanged(auger);
+            }
+        }
+    }
+
     private boolean checkClamps(final ServerLevel level, final FlexibleAuger auger) {
         boolean changed = false;
         for (final Iterator<LargeClamp> it = auger.clamps.iterator(); it.hasNext(); ) {
             final LargeClamp clamp = it.next();
             boolean drop = clamp.segment < 0 || clamp.segment >= auger.segments;
+            if (!drop && ClampPose.supportGone(level, clamp.support)) {
+                it.remove();
+                LargeClamps.popOff(level, clamp, auger.segmentCenter(clamp.segment, new Vector3d()), null);
+                changed = true;
+                continue;
+            }
             if (!drop && level.isLoaded(clamp.support)) {
                 drop = level.getBlockState(clamp.support).getCollisionShape(level, clamp.support).isEmpty();
             }

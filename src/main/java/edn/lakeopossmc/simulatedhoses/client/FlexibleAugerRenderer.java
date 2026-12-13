@@ -10,6 +10,7 @@ import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerPacket;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerShape;
 import edn.lakeopossmc.simulatedhoses.blocks.FlexibleAugerConnectorBlockEntity;
+import edn.lakeopossmc.simulatedhoses.clamp.ClampPose;
 import edn.lakeopossmc.simulatedhoses.clamp.HoseClamp;
 import edn.lakeopossmc.simulatedhoses.clamp.LargeClamp;
 import net.createmod.catnip.animation.AnimationTickHolder;
@@ -738,7 +739,7 @@ public final class FlexibleAugerRenderer {
         }
         final Pin[] pins = new Pin[segments];
         for (final LargeClamp clamp : clamps) {
-            if (clamp.segment < 0 || clamp.segment >= segments) {
+            if (clamp.segment < 0 || clamp.segment >= segments || ClampPose.supportMissing(level, clamp.support)) {
                 continue;
             }
             final HoseClamp.Placed placed = clamp.placed(level);
