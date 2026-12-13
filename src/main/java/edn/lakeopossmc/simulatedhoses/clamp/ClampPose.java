@@ -1,7 +1,12 @@
 package edn.lakeopossmc.simulatedhoses.clamp;
 
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
@@ -10,6 +15,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
+import org.joml.Vector2i;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -28,6 +34,23 @@ public final class ClampPose {
     public static final double STRAIGHT_ANGLE = Math.PI / 2.0;
 
     private ClampPose() {
+    }
+
+    public static boolean supportMissing(final Level level, final BlockPos support) {
+        final SubLevelContainer container = SubLevelContainer.getContainer(level);
+        return container != null && container.inBounds(support) && Sable.HELPER.getContaining(level, support) == null;
+    }
+
+    // * The sub-level holding the support was destroyed
+    public static boolean supportGone(final ServerLevel level, final BlockPos support) {
+        if (!supportMissing(level, support)) {
+            return false;
+        }
+        final SubLevelContainer container = SubLevelContainer.getContainer(level);
+        final Vector2i origin = container.getOrigin();
+        final int plotX = (SectionPos.blockToSectionCoord(support.getX()) >> container.getLogPlotSize()) - origin.x;
+        final int plotZ = (SectionPos.blockToSectionCoord(support.getZ()) >> container.getLogPlotSize()) - origin.y;
+        return !container.getOccupancy().get(container.getIndex(plotX, plotZ));
     }
 
     public static Vector3d normal(final Direction face) {
