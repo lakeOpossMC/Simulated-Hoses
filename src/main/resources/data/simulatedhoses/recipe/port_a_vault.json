@@ -4,9 +4,9 @@
   "key": {
     "A": { "item": "create:andesite_alloy" },
     "B": { "tag": "c:plates/iron" },
-    "C": { "item": "create:item_vault" },
-    "D": { "item": "create:chute" },
-    "E": { "item": "create:shaft" }
+    "C": { "item": "minecraft:redstone" },
+    "D": { "item": "create:item_vault" },
+    "E": { "item": "simulated:spring" }
   },
   "pattern": [
     "ACA",

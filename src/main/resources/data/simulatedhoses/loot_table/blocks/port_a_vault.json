@@ -19,15 +19,13 @@
               "function": "minecraft:copy_components",
               "source": "block_entity",
               "include": [
-                "simulatedhoses:vault_charge"
+                "simulatedhoses:vault_charge",
+                "simulatedhoses:vault_contents",
+                "simulatedhoses:vault_owner",
+                "simulatedhoses:vault_locked"
               ]
             }
           ]
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
         }
       ]
     }
