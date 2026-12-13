@@ -5,6 +5,7 @@ import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampItem;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodBucketItem;
+import edn.lakeopossmc.simulatedhoses.items.DyeablePlacingBlockItem;
 import edn.lakeopossmc.simulatedhoses.items.FlexibleAugerItem;
 import edn.lakeopossmc.simulatedhoses.items.HoseCouplerItem;
 import edn.lakeopossmc.simulatedhoses.items.SuperSoakerItem;
@@ -39,10 +40,10 @@ public final class HoseItems {
             () -> new FlexibleAugerItem(new Item.Properties())
     );
 
-    public static final DeferredItem<BlockItem> HOSE_CONNECTOR = ITEMS.registerSimpleBlockItem("hose_connector", HoseBlocks.HOSE_CONNECTOR);
-    public static final DeferredItem<BlockItem> MAGNETIC_HOSE_CONNECTOR = ITEMS.registerSimpleBlockItem("magnetic_hose_connector", HoseBlocks.MAGNETIC_HOSE_CONNECTOR);
-    public static final DeferredItem<BlockItem> HOSE_WINCH = ITEMS.registerSimpleBlockItem("hose_winch", HoseBlocks.HOSE_WINCH);
-    public static final DeferredItem<BlockItem> FLUID_QUICK_CONNECT = ITEMS.registerSimpleBlockItem("fluid_quick_connect", HoseBlocks.FLUID_QUICK_CONNECT);
+    public static final DeferredItem<BlockItem> HOSE_CONNECTOR = ITEMS.<BlockItem>register("hose_connector", () -> new DyeablePlacingBlockItem(HoseBlocks.HOSE_CONNECTOR.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> MAGNETIC_HOSE_CONNECTOR = ITEMS.<BlockItem>register("magnetic_hose_connector", () -> new DyeablePlacingBlockItem(HoseBlocks.MAGNETIC_HOSE_CONNECTOR.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> HOSE_WINCH = ITEMS.<BlockItem>register("hose_winch", () -> new DyeablePlacingBlockItem(HoseBlocks.HOSE_WINCH.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> FLUID_QUICK_CONNECT = ITEMS.<BlockItem>register("fluid_quick_connect", () -> new DyeablePlacingBlockItem(HoseBlocks.FLUID_QUICK_CONNECT.get(), new Item.Properties()));
     public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_CONNECTOR = ITEMS.registerSimpleBlockItem("flexible_auger_connector", HoseBlocks.FLEXIBLE_AUGER_CONNECTOR);
     public static final DeferredItem<BlockItem> MAGNETIC_AUGER_CONNECTOR = ITEMS.registerSimpleBlockItem("magnetic_auger_connector", HoseBlocks.MAGNETIC_AUGER_CONNECTOR);
     public static final DeferredItem<BlockItem> ANDESITE_FUNNEL_ATTACHMENT = ITEMS.registerSimpleBlockItem("andesite_funnel_attachment", HoseBlocks.ANDESITE_FUNNEL_ATTACHMENT);

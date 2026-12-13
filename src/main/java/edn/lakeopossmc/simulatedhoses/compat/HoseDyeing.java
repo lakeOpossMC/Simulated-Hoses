@@ -5,10 +5,15 @@ import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesBacktankClient;
 import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesClient;
 import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesCompat;
 import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesPaint;
+import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesPlacement;
 import edn.lakeopossmc.simulatedhoses.compat.bitsndyes.BitsnDyesSoaker;
+import net.minecraft.core.BlockPos;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -50,6 +55,24 @@ public final class HoseDyeing {
     // * Recolours a block Bits 'n' Dyes can dye
     public static boolean dyeBlockEntity(final BlockEntity be, final DyeColor color) {
         return LOADED && BitsnDyesPaint.dye(be, color);
+    }
+
+    public static void beginPlacement(final BlockPlaceContext context) {
+        if (LOADED) {
+            BitsnDyesPlacement.begin(context);
+        }
+    }
+
+    public static void endPlacement(final Level level, final BlockPos pos) {
+        if (LOADED) {
+            BitsnDyesPlacement.end(level, pos);
+        }
+    }
+
+    public static void dyePlaced(final Level level, final BlockPos pos, @Nullable final Player player) {
+        if (LOADED) {
+            BitsnDyesPlacement.placed(level, pos, player);
+        }
     }
 
     public static void setBacktankColor(final BlockEntity be, final DyeColor color) {
