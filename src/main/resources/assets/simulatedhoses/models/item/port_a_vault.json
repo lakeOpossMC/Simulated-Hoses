@@ -1,0 +1,197 @@
+{
+  "parent": "simulatedhoses:block/port_a_vault",
+  "overrides": [
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.005
+      },
+      "model": "simulatedhoses:block/port_a_vault_white"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.015
+      },
+      "model": "simulatedhoses:block/port_a_vault_orange"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.025
+      },
+      "model": "simulatedhoses:block/port_a_vault_magenta"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.035
+      },
+      "model": "simulatedhoses:block/port_a_vault_light_blue"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.045
+      },
+      "model": "simulatedhoses:block/port_a_vault_yellow"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.055
+      },
+      "model": "simulatedhoses:block/port_a_vault_lime"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.065
+      },
+      "model": "simulatedhoses:block/port_a_vault_pink"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.075
+      },
+      "model": "simulatedhoses:block/port_a_vault_gray"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.085
+      },
+      "model": "simulatedhoses:block/port_a_vault_light_gray"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.095
+      },
+      "model": "simulatedhoses:block/port_a_vault_cyan"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.105
+      },
+      "model": "simulatedhoses:block/port_a_vault_purple"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.115
+      },
+      "model": "simulatedhoses:block/port_a_vault_blue"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.125
+      },
+      "model": "simulatedhoses:block/port_a_vault_brown"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.135
+      },
+      "model": "simulatedhoses:block/port_a_vault_green"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.145
+      },
+      "model": "simulatedhoses:block/port_a_vault_red"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.155
+      },
+      "model": "simulatedhoses:block/port_a_vault_black"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.165
+      },
+      "model": "simulatedhoses:block/port_a_vault_amber"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.175
+      },
+      "model": "simulatedhoses:block/port_a_vault_aqua"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.185
+      },
+      "model": "simulatedhoses:block/port_a_vault_beige"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.195
+      },
+      "model": "simulatedhoses:block/port_a_vault_coral"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.205
+      },
+      "model": "simulatedhoses:block/port_a_vault_forest"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.215
+      },
+      "model": "simulatedhoses:block/port_a_vault_ginger"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.225
+      },
+      "model": "simulatedhoses:block/port_a_vault_indigo"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.235
+      },
+      "model": "simulatedhoses:block/port_a_vault_maroon"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.245
+      },
+      "model": "simulatedhoses:block/port_a_vault_mint"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.255
+      },
+      "model": "simulatedhoses:block/port_a_vault_navy"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.265
+      },
+      "model": "simulatedhoses:block/port_a_vault_olive"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.275
+      },
+      "model": "simulatedhoses:block/port_a_vault_rose"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.285
+      },
+      "model": "simulatedhoses:block/port_a_vault_slate"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.295
+      },
+      "model": "simulatedhoses:block/port_a_vault_tan"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.305
+      },
+      "model": "simulatedhoses:block/port_a_vault_teal"
+    },
+    {
+      "predicate": {
+        "simulatedhoses:color": 0.315
+      },
+      "model": "simulatedhoses:block/port_a_vault_verdant"
+    }
+  ]
+}
