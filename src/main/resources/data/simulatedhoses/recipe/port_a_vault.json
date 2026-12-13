@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": { "item": "create:andesite_alloy" },
+    "B": { "tag": "c:plates/iron" },
+    "C": { "item": "create:item_vault" },
+    "D": { "item": "create:chute" },
+    "E": { "item": "create:shaft" }
+  },
+  "pattern": [
+    "ACA",
+    "BDB",
+    " E "
+  ],
+  "result": { "count": 1, "id": "simulatedhoses:port_a_vault" }
+}
