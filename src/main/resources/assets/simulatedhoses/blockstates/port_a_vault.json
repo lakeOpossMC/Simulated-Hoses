@@ -1,0 +1,499 @@
+{
+  "variants": {
+    "color=none,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault"
+    },
+    "color=none,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault",
+      "y": 90
+    },
+    "color=none,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault",
+      "y": 180
+    },
+    "color=none,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault",
+      "y": 270
+    },
+    "color=white,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_white"
+    },
+    "color=white,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_white",
+      "y": 90
+    },
+    "color=white,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_white",
+      "y": 180
+    },
+    "color=white,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_white",
+      "y": 270
+    },
+    "color=orange,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_orange"
+    },
+    "color=orange,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_orange",
+      "y": 90
+    },
+    "color=orange,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_orange",
+      "y": 180
+    },
+    "color=orange,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_orange",
+      "y": 270
+    },
+    "color=magenta,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_magenta"
+    },
+    "color=magenta,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_magenta",
+      "y": 90
+    },
+    "color=magenta,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_magenta",
+      "y": 180
+    },
+    "color=magenta,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_magenta",
+      "y": 270
+    },
+    "color=light_blue,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_light_blue"
+    },
+    "color=light_blue,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_light_blue",
+      "y": 90
+    },
+    "color=light_blue,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_light_blue",
+      "y": 180
+    },
+    "color=light_blue,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_light_blue",
+      "y": 270
+    },
+    "color=yellow,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_yellow"
+    },
+    "color=yellow,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_yellow",
+      "y": 90
+    },
+    "color=yellow,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_yellow",
+      "y": 180
+    },
+    "color=yellow,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_yellow",
+      "y": 270
+    },
+    "color=lime,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_lime"
+    },
+    "color=lime,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_lime",
+      "y": 90
+    },
+    "color=lime,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_lime",
+      "y": 180
+    },
+    "color=lime,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_lime",
+      "y": 270
+    },
+    "color=pink,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_pink"
+    },
+    "color=pink,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_pink",
+      "y": 90
+    },
+    "color=pink,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_pink",
+      "y": 180
+    },
+    "color=pink,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_pink",
+      "y": 270
+    },
+    "color=gray,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_gray"
+    },
+    "color=gray,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_gray",
+      "y": 90
+    },
+    "color=gray,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_gray",
+      "y": 180
+    },
+    "color=gray,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_gray",
+      "y": 270
+    },
+    "color=light_gray,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_light_gray"
+    },
+    "color=light_gray,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_light_gray",
+      "y": 90
+    },
+    "color=light_gray,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_light_gray",
+      "y": 180
+    },
+    "color=light_gray,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_light_gray",
+      "y": 270
+    },
+    "color=cyan,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_cyan"
+    },
+    "color=cyan,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_cyan",
+      "y": 90
+    },
+    "color=cyan,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_cyan",
+      "y": 180
+    },
+    "color=cyan,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_cyan",
+      "y": 270
+    },
+    "color=purple,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_purple"
+    },
+    "color=purple,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_purple",
+      "y": 90
+    },
+    "color=purple,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_purple",
+      "y": 180
+    },
+    "color=purple,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_purple",
+      "y": 270
+    },
+    "color=blue,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_blue"
+    },
+    "color=blue,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_blue",
+      "y": 90
+    },
+    "color=blue,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_blue",
+      "y": 180
+    },
+    "color=blue,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_blue",
+      "y": 270
+    },
+    "color=brown,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_brown"
+    },
+    "color=brown,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_brown",
+      "y": 90
+    },
+    "color=brown,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_brown",
+      "y": 180
+    },
+    "color=brown,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_brown",
+      "y": 270
+    },
+    "color=green,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_green"
+    },
+    "color=green,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_green",
+      "y": 90
+    },
+    "color=green,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_green",
+      "y": 180
+    },
+    "color=green,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_green",
+      "y": 270
+    },
+    "color=red,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_red"
+    },
+    "color=red,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_red",
+      "y": 90
+    },
+    "color=red,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_red",
+      "y": 180
+    },
+    "color=red,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_red",
+      "y": 270
+    },
+    "color=black,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_black"
+    },
+    "color=black,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_black",
+      "y": 90
+    },
+    "color=black,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_black",
+      "y": 180
+    },
+    "color=black,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_black",
+      "y": 270
+    },
+    "color=amber,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_amber"
+    },
+    "color=amber,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_amber",
+      "y": 90
+    },
+    "color=amber,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_amber",
+      "y": 180
+    },
+    "color=amber,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_amber",
+      "y": 270
+    },
+    "color=aqua,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_aqua"
+    },
+    "color=aqua,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_aqua",
+      "y": 90
+    },
+    "color=aqua,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_aqua",
+      "y": 180
+    },
+    "color=aqua,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_aqua",
+      "y": 270
+    },
+    "color=beige,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_beige"
+    },
+    "color=beige,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_beige",
+      "y": 90
+    },
+    "color=beige,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_beige",
+      "y": 180
+    },
+    "color=beige,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_beige",
+      "y": 270
+    },
+    "color=coral,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_coral"
+    },
+    "color=coral,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_coral",
+      "y": 90
+    },
+    "color=coral,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_coral",
+      "y": 180
+    },
+    "color=coral,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_coral",
+      "y": 270
+    },
+    "color=forest,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_forest"
+    },
+    "color=forest,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_forest",
+      "y": 90
+    },
+    "color=forest,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_forest",
+      "y": 180
+    },
+    "color=forest,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_forest",
+      "y": 270
+    },
+    "color=ginger,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_ginger"
+    },
+    "color=ginger,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_ginger",
+      "y": 90
+    },
+    "color=ginger,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_ginger",
+      "y": 180
+    },
+    "color=ginger,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_ginger",
+      "y": 270
+    },
+    "color=indigo,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_indigo"
+    },
+    "color=indigo,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_indigo",
+      "y": 90
+    },
+    "color=indigo,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_indigo",
+      "y": 180
+    },
+    "color=indigo,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_indigo",
+      "y": 270
+    },
+    "color=maroon,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_maroon"
+    },
+    "color=maroon,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_maroon",
+      "y": 90
+    },
+    "color=maroon,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_maroon",
+      "y": 180
+    },
+    "color=maroon,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_maroon",
+      "y": 270
+    },
+    "color=mint,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_mint"
+    },
+    "color=mint,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_mint",
+      "y": 90
+    },
+    "color=mint,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_mint",
+      "y": 180
+    },
+    "color=mint,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_mint",
+      "y": 270
+    },
+    "color=navy,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_navy"
+    },
+    "color=navy,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_navy",
+      "y": 90
+    },
+    "color=navy,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_navy",
+      "y": 180
+    },
+    "color=navy,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_navy",
+      "y": 270
+    },
+    "color=olive,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_olive"
+    },
+    "color=olive,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_olive",
+      "y": 90
+    },
+    "color=olive,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_olive",
+      "y": 180
+    },
+    "color=olive,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_olive",
+      "y": 270
+    },
+    "color=rose,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_rose"
+    },
+    "color=rose,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_rose",
+      "y": 90
+    },
+    "color=rose,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_rose",
+      "y": 180
+    },
+    "color=rose,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_rose",
+      "y": 270
+    },
+    "color=slate,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_slate"
+    },
+    "color=slate,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_slate",
+      "y": 90
+    },
+    "color=slate,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_slate",
+      "y": 180
+    },
+    "color=slate,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_slate",
+      "y": 270
+    },
+    "color=tan,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_tan"
+    },
+    "color=tan,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_tan",
+      "y": 90
+    },
+    "color=tan,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_tan",
+      "y": 180
+    },
+    "color=tan,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_tan",
+      "y": 270
+    },
+    "color=teal,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_teal"
+    },
+    "color=teal,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_teal",
+      "y": 90
+    },
+    "color=teal,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_teal",
+      "y": 180
+    },
+    "color=teal,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_teal",
+      "y": 270
+    },
+    "color=verdant,facing=north": {
+      "model": "simulatedhoses:block/port_a_vault_verdant"
+    },
+    "color=verdant,facing=east": {
+      "model": "simulatedhoses:block/port_a_vault_verdant",
+      "y": 90
+    },
+    "color=verdant,facing=south": {
+      "model": "simulatedhoses:block/port_a_vault_verdant",
+      "y": 180
+    },
+    "color=verdant,facing=west": {
+      "model": "simulatedhoses:block/port_a_vault_verdant",
+      "y": 270
+    }
+  }
+}

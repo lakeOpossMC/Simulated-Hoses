@@ -15,6 +15,7 @@
   "block.simulatedhoses.flexible_auger_rear_port": "Rear-Powered Flexible Auger Port",
   "block.simulatedhoses.andesite_funnel_attachment": "Andesite Funnel Attachment",
   "block.simulatedhoses.brass_funnel_attachment": "Brass Funnel Attachment",
+  "block.simulatedhoses.port_a_vault": "Port-a-Vault",
   "item.simulatedhoses.clamp": "Clamp",
   "item.simulatedhoses.large_clamp": "Large Clamp",
   "item.simulatedhoses.clamp.colored": "%s Clamp",

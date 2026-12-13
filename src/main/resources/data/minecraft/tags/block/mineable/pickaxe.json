@@ -14,6 +14,7 @@
         "simulatedhoses:flexible_auger_connector",
         "simulatedhoses:magnetic_auger_connector",
         "simulatedhoses:andesite_funnel_attachment",
-        "simulatedhoses:brass_funnel_attachment"
+        "simulatedhoses:brass_funnel_attachment",
+        "simulatedhoses:port_a_vault"
 	]
 }
