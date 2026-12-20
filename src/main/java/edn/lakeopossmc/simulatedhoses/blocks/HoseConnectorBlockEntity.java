@@ -238,10 +238,25 @@ public class HoseConnectorBlockEntity extends SmartBlockEntity implements RopeSt
         }
     }
 
+    @Nullable
+    public HoseConnectorBlockEntity getMatedConnector() {
+        if (this.level == null || this.quickConnectPos != null || this.isCoupledElsewhere()) {
+            return null;
+        }
+        final Direction port = this.getPortDirection();
+        final BlockPos front = this.worldPosition.relative(port);
+        if (!this.level.isLoaded(front) || !(this.level.getBlockEntity(front) instanceof final HoseConnectorBlockEntity other) || other.isRemoved()
+                || other.getPortDirection() != port.getOpposite() || other.getQuickConnectPos() != null || other.isCoupledElsewhere()) {
+            return null;
+        }
+        return other;
+    }
+
     // * Locked onto a quick connect
     @Override
     public @Nullable HoseEndpoint getCoupledEndpoint() {
-        return this.getQuickConnect();
+        final FluidQuickConnectBlockEntity quickConnect = this.getQuickConnect();
+        return quickConnect != null ? quickConnect : this.getMatedConnector();
     }
     //#endregion
 

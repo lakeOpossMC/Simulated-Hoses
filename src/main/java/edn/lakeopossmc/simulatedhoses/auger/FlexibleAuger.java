@@ -811,6 +811,11 @@ public final class FlexibleAuger {
             }
             return stack;
         }
+        final FlexibleAugerConnectorBlockEntity mate = end != null ? end.getMatedConnector() : null;
+        if (mate != null) {
+            final FlexibleAuger next = FlexibleAugers.get(level).at(mate.getBlockPos());
+            return next != null && next != this ? next.receive(level, mate.getBlockPos(), stack) : stack;
+        }
         return end != null ? end.acceptFromLine(stack) : stack;
     }
 

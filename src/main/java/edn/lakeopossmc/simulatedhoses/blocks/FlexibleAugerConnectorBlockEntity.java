@@ -161,7 +161,7 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
     //#region // --- AS AN AUGER SHAFT --- //
     @Nullable
     private FlexibleAuger openEnd(final ServerLevel level) {
-        if (this.isHeld() || this.getSpeed() == 0.0F) {
+        if (this.isHeld() || this.getMatedConnector() != null || this.getSpeed() == 0.0F) {
             return null;
         }
         return FlexibleAugers.get(level).at(this.worldPosition);
@@ -416,6 +416,21 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
         }
         final FlexibleAugerPortBlockEntity port = this.getDock();
         return port != null && port.getDocking().isHolding();
+    }
+
+    @Nullable
+    public FlexibleAugerConnectorBlockEntity getMatedConnector() {
+        if (this.level == null || this.dockPos != null || this instanceof final MagneticAugerConnectorBlockEntity magnet && magnet.isCoupled()) {
+            return null;
+        }
+        final Direction flange = this.getFlangeDirection();
+        final BlockPos front = this.worldPosition.relative(flange);
+        if (!this.level.isLoaded(front) || !(this.level.getBlockEntity(front) instanceof final FlexibleAugerConnectorBlockEntity other) || other.isRemoved()
+                || other.getFlangeDirection() != flange.getOpposite() || other.getDockPos() != null
+                || other instanceof final MagneticAugerConnectorBlockEntity magnet && magnet.isCoupled()) {
+            return null;
+        }
+        return other;
     }
 
     @Nullable
