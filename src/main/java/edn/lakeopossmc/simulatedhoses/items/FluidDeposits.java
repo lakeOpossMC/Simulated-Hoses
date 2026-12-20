@@ -21,7 +21,7 @@ public final class FluidDeposits {
     // * True when the click was taken, even if there was no room
     public static boolean pour(final ItemStack target, final IFluidHandlerItem tank, final ItemStack carried, final ClickAction action,
                                final Player player, final SlotAccess carriedAccess) {
-        if (action != ClickAction.SECONDARY || carried.isEmpty() || target.getCount() != 1) {
+        if (action != ClickAction.PRIMARY || carried.isEmpty() || target.getCount() != 1) {
             return false;
         }
         final Level level = player.level();
