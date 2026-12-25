@@ -136,6 +136,11 @@ dependencies {
     compileOnly("maven.modrinth:create-bits-n-dyes:${bits_n_dyes_version}")
     compileOnly("maven.modrinth:create-bits-n-bobs:${bits_n_bobs_version}")
     compileOnly("maven.modrinth:azimuth-api:${azimuth_version}")
+    // Optional back slots for the Port-a-Vault
+    compileOnly("maven.modrinth:curios:${curios_version_id}")
+    compileOnly("maven.modrinth:accessories:${accessories_version_id}")
+    // Optional recipe transfer into the Port-a-Vault's crafting upgrade
+    compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
 }
 
 // Expands the ${} properties in src/main/templates (mods.toml)
