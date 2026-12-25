@@ -38,6 +38,8 @@ public final class VaultRecipeAreas implements IGuiContainerHandler<PortAVaultSc
         return switch (area) {
             case CRAFTING -> new RecipeType<?>[]{RecipeTypes.CRAFTING};
             case PROCESSING -> new RecipeType<?>[]{RecipeTypes.SMELTING, RecipeTypes.SMOKING, RecipeTypes.BLASTING, RecipeTypes.FUELING};
+            case ANVIL -> new RecipeType<?>[]{RecipeTypes.ANVIL};
+            case SMITHING -> new RecipeType<?>[]{RecipeTypes.SMITHING};
         };
     }
 }

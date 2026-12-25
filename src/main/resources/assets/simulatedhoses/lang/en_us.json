@@ -21,6 +21,7 @@
   "item.simulatedhoses.port_a_vault_cutting_upgrade": "Cutting Upgrade",
   "item.simulatedhoses.port_a_vault_compacting_upgrade": "Compacting Upgrade",
   "item.simulatedhoses.port_a_vault_processing_upgrade": "Processing Upgrade",
+  "item.simulatedhoses.port_a_vault_smithing_upgrade": "Smithing Upgrade",
   "item.simulatedhoses.clamp": "Clamp",
   "item.simulatedhoses.large_clamp": "Large Clamp",
   "item.simulatedhoses.clamp.colored": "%s Clamp",
@@ -167,6 +168,13 @@
   "simulatedhoses.gui.port_a_vault.processing_sound_tip": "Toggles the burning sounds\nfor this upgrade",
   "simulatedhoses.gui.port_a_vault.processing_sound": "Sound: %s",
 
+  "simulatedhoses.gui.port_a_vault.smithing": "Smithing",
+  "simulatedhoses.gui.port_a_vault.smithing_page": "Page: %s",
+  "simulatedhoses.gui.port_a_vault.smithing_page.anvil": "Anvil",
+  "simulatedhoses.gui.port_a_vault.smithing_page.smithing": "Smithing Table",
+  "simulatedhoses.gui.port_a_vault.smithing_page_tip": "Switches between Anvil \nand Smithing Table functions",
+  "simulatedhoses.gui.port_a_vault.smithing_clear": "Clear Inputs",
+  "simulatedhoses.gui.port_a_vault.smithing_clear_tip": "Puts all items in every slot \nback into the vault",
 
 
   "simulatedhoses.gui.port_a_vault.setting_hatch": "Item Hatch",

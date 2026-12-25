@@ -4,6 +4,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCompactingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
@@ -73,6 +74,9 @@ public final class HoseItems {
 
     public static final DeferredItem<VaultProcessingUpgradeItem> PORT_A_VAULT_PROCESSING_UPGRADE = ITEMS.register("port_a_vault_processing_upgrade",
             () -> new VaultProcessingUpgradeItem(new Item.Properties()));
+
+    public static final DeferredItem<VaultSmithingUpgradeItem> PORT_A_VAULT_SMITHING_UPGRADE = ITEMS.register("port_a_vault_smithing_upgrade",
+            () -> new VaultSmithingUpgradeItem(new Item.Properties()));
 
     public static final DeferredItem<SuperSoakerItem> SUPER_SOAKER = ITEMS.register(
             "super_soaker",

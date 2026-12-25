@@ -22,7 +22,9 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCompactingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessing;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingUpgradeItem;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.inventory.Slot;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -63,6 +65,14 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import net.minecraft.client.gui.screens.inventory.CyclingSlotBackground;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.SmithingTemplateItem;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -198,7 +208,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Line> cachedLines = List.of();
 
     private enum SideTab {
-        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING, PROCESSING
+        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING, PROCESSING, SMITHING
     }
 
     private static final SideTab[] LEFT_TABS = {SideTab.SETTINGS, SideTab.CATEGORIES};
@@ -206,6 +216,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private final LerpedFloat cuttingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat compactingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat processingSlide = LerpedFloat.linear().startWithValue(0);
+    private final LerpedFloat smithingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat filterScroll = LerpedFloat.linear().startWithValue(0);
     private boolean draggingFilterScroll;
     private float pressStart = -PRESS_CYCLE;
@@ -222,6 +233,61 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private boolean addingFilter;
     private int editingFilter = -1;
     private boolean feedingPage;
+    private boolean anvilPage = true;
+    private EditBox anvilName;
+    private ItemStack anvilNameFor = ItemStack.EMPTY;
+    private String sentAnvilName = "";
+    private static final ResourceLocation SMITHING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_smithing.png");
+    private static final int SMITHING_TABLE_V = 133;
+    private static final int SMITHING_TRASH_V = 112;
+    private static final int SMITHING_PAGE_U = 58;
+    private static final int SMITHING_PAGE_V = 112;
+    private static final int SMITHING_PAGE_HOVER_V = 120;
+    private static final int ANVIL_PAGE_X = 118;
+    private static final int SMITHING_PAGE_X = 70;
+    private static final int SMITHING_PAGE_Y = 71;
+    private static final int ANVIL_ARROW_X = 77;
+    private static final int ANVIL_ARROW_Y = 54;
+    private static final int ANVIL_ARROW_WIDTH = 13;
+    private static final int ANVIL_ARROW_HEIGHT = 11;
+    private static final int SMITHING_ARROW_X = 32;
+    private static final int SMITHING_ARROW_Y = 58;
+    private static final int SMITHING_ARROW_WIDTH = 13;
+    private static final int SMITHING_ARROW_HEIGHT = 11;
+    private static final int TAG_TEXT_COLOR = 0x714A40;
+    private static final int ANVIL_NAME_X = 28;
+    private static final int ANVIL_NAME_Y = 27;
+    private static final int ANVIL_NAME_WIDTH = 83;
+    private static final int ANVIL_COST_X = 18;
+    private static final int ANVIL_COST_Y = 70;
+    private static final int ANVIL_COST_WIDTH = 90;
+    private static final float ANVIL_COST_SCALE = 0.75F;
+    private static final List<ResourceLocation> EMPTY_TEMPLATE_ICONS = List.of(
+            ResourceLocation.withDefaultNamespace("item/empty_slot_smithing_template_armor_trim"),
+            ResourceLocation.withDefaultNamespace("item/empty_slot_smithing_template_netherite_upgrade"));
+    private static final Component MISSING_TEMPLATE_TOOLTIP = Component.translatable("container.upgrade.missing_template_tooltip");
+    private static final Component SMITHING_ERROR_TOOLTIP = Component.translatable("container.upgrade.error_tooltip");
+    private static final int ERROR_U = 71;
+    private static final int ERROR_V = 112;
+    private static final int ERROR_WIDTH = 9;
+    private static final int ERROR_HEIGHT = 10;
+    private static final int ANVIL_ERROR_X = 79;
+    private static final int ANVIL_ERROR_Y = 54;
+    private static final int SMITHING_ERROR_X = 34;
+    private static final int SMITHING_ERROR_Y = 58;
+    private static final int SMITHING_TOOLTIP_WIDTH = 115;
+    private static final Quaternionf ARMOR_STAND_ANGLE = new Quaternionf().rotationXYZ(0.43633232F, 0.0F, (float) Math.PI);
+    private static final float ARMOR_STAND_X = 106.5F;
+    private static final float ARMOR_STAND_Y = 73.0F;
+    private static final float ARMOR_STAND_SCALE = 25.0F;
+    private final CyclingSlotBackground templateIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_TEMPLATE_SLOT);
+    private final CyclingSlotBackground baseIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_BASE_SLOT);
+    private final CyclingSlotBackground additionIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_ADDITION_SLOT);
+    @Nullable
+    private ArmorStand armorStand;
+    private ItemStack armorStandFor = ItemStack.EMPTY;
+    private static final int ANVIL_COST_COLOR = 0x80FF20;
+    private static final int ANVIL_EXPENSIVE_COLOR = 0xFF6060;
     private static final ResourceLocation CUTTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_cutting.png");
     private static final int CUT_RECIPES_X = 33;
     private static final int CUT_RECIPES_Y = 20;
@@ -271,6 +337,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int[] CRAFTING_BUTTON_X = {69, 87, 105};
     private static final int[] CRAFTING_BUTTONS = {PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CRAFTING_TARGET_BUTTON,
             PortAVaultMenu.CRAFTING_REFILL_BUTTON};
+    private static final int[] SMITHING_BUTTONS = {PortAVaultMenu.SMITHING_CLEAR_BUTTON};
     private static final int[] CUTTING_BUTTONS = {PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON,
             PortAVaultMenu.CUTTING_REFILL_BUTTON};
     private static final int CRAFTING_BUTTON_SIZE = 18;
@@ -394,6 +461,27 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.syncViewer(false);
         });
         this.addRenderableWidget(this.search);
+        this.anvilName = new EditBox(new NoShadowFontWrapper(this.font), this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + ANVIL_NAME_X,
+                this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + ANVIL_NAME_Y, ANVIL_NAME_WIDTH, 10, Component.translatable("container.repair"));
+        this.anvilName.setBordered(false);
+        this.anvilName.setTextColor(TAG_TEXT_COLOR);
+        this.anvilName.setTextColorUneditable(TAG_TEXT_COLOR);
+        this.anvilName.setMaxLength(net.minecraft.world.inventory.AnvilMenu.MAX_NAME_LENGTH);
+        this.anvilName.setValue(this.sentAnvilName);
+        this.anvilName.setResponder(this::sendAnvilName);
+        this.anvilName.visible = false;
+        this.addRenderableWidget(this.anvilName);
+        if (this.minecraft.level != null) {
+            this.armorStand = new ArmorStand(this.minecraft.level, 0.0, 0.0, 0.0);
+            this.armorStand.setNoBasePlate(true);
+            this.armorStand.setShowArms(true);
+            this.armorStand.yBodyRot = 210.0F;
+            this.armorStand.setXRot(25.0F);
+            this.armorStand.yHeadRot = this.armorStand.getYRot();
+            this.armorStand.yHeadRotO = this.armorStand.getYRot();
+            this.armorStandFor = ItemStack.EMPTY;
+            this.dressArmorStand(this.menu.getSlot(PortAVaultMenu.SMITHING_RESULT_SLOT).getItem());
+        }
         this.syncViewer(true);
     }
 
@@ -444,6 +532,13 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.openRightTab = null;
         }
         this.menu.setProcessingVisible(this.processingShown());
+        if (this.openRightTab == SideTab.SMITHING && !this.menu.smithingOn()) {
+            this.smithingSlide.chase(0, 0.4, Chaser.EXP);
+            this.openRightTab = null;
+        }
+        this.menu.setSmithingVisible(this.smithingShown(), this.anvilPage);
+        this.tickAnvilName();
+        this.tickSmithingTable();
         this.categoryScroll.tickChaser();
         if (this.categoryName != null) {
             this.categoryName.setEditable(this.categoriesShown());
@@ -627,6 +722,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.renderCutting(graphics, partialTicks, mouseX, mouseY);
         this.renderCompacting(graphics, partialTicks, mouseX, mouseY);
         this.renderProcessing(graphics, partialTicks, mouseX, mouseY);
+        this.renderSmithing(graphics, partialTicks, mouseX, mouseY);
         graphics.blit(TEXTURE, x + PANEL_X, y, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
         for (final SideTab tab : LEFT_TABS) {
             graphics.blit(TEXTURE, x + LEFT_TAB_X, y + this.leftTabY(tab), SETTINGS_TAB_U, this.overLeftTab(tab, mouseX, mouseY) ? TAB_HOVER_V : TAB_V,
@@ -868,6 +964,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case CUTTING -> this.cuttingSlide;
             case COMPACTING -> this.compactingSlide;
             case PROCESSING -> this.processingSlide;
+            case SMITHING -> this.smithingSlide;
         };
     }
 
@@ -894,6 +991,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.editingFilter = -1;
             this.filterScroll.startWithValue(0);
             this.feedingPage = false;
+            this.anvilPage = true;
             this.openRightTab = next;
         }
         this.playUiSound(SoundEvents.BOOK_PAGE_TURN, 1, 1);
@@ -928,7 +1026,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private Rect2i panelArea(final SideTab tab) {
-        if (tab == SideTab.CUTTING || tab == SideTab.PROCESSING) {
+        if (tab == SideTab.CUTTING || tab == SideTab.PROCESSING || tab == SideTab.SMITHING) {
             return new Rect2i(this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CUTTING_PANEL_Y, CUTTING_TEXTURE_WIDTH, CUTTING_HEIGHT);
         }
         if (tab == SideTab.CRAFTING || tab == SideTab.COMPACTING) {
@@ -1163,22 +1261,22 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     @Nullable
     private SideTab footerPanel() {
         return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : this.compactingShown() ? SideTab.COMPACTING
-                : this.processingShown() ? SideTab.PROCESSING : null;
+                : this.processingShown() ? SideTab.PROCESSING : this.smithingShown() ? SideTab.SMITHING : null;
     }
 
     private int[] footerButtons(final SideTab panel) {
         return panel == SideTab.CUTTING ? CUTTING_BUTTONS : panel == SideTab.COMPACTING ? COMPACTING_BUTTONS
-                : panel == SideTab.PROCESSING ? PROCESSING_BUTTONS : CRAFTING_BUTTONS;
+                : panel == SideTab.PROCESSING ? PROCESSING_BUTTONS : panel == SideTab.SMITHING ? SMITHING_BUTTONS : CRAFTING_BUTTONS;
     }
 
     private static int[] footerButtonX(final SideTab panel) {
-        return panel == SideTab.CUTTING || panel == SideTab.PROCESSING ? CUTTING_BUTTON_X : panel == SideTab.COMPACTING ? COMPACTING_BUTTON_X
+        return panel == SideTab.CUTTING || panel == SideTab.PROCESSING || panel == SideTab.SMITHING ? CUTTING_BUTTON_X : panel == SideTab.COMPACTING ? COMPACTING_BUTTON_X
                 : CRAFTING_BUTTON_X;
     }
 
     private static boolean isClearButton(final int button) {
         return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON || button == PortAVaultMenu.CUTTING_CLEAR_BUTTON || button == PortAVaultMenu.COMPACTING_CLEAR_BUTTON
-                || button == PortAVaultMenu.PROCESSING_CLEAR_BUTTON;
+                || button == PortAVaultMenu.PROCESSING_CLEAR_BUTTON || button == PortAVaultMenu.SMITHING_CLEAR_BUTTON;
     }
 
     private boolean shiftsToVault(final SideTab panel) {
@@ -1239,6 +1337,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private void renderFooter(final GuiGraphics graphics, final SideTab panel, final int left, final int top, final int mouseX, final int mouseY) {
         final int hovered = this.footerPanel() == panel ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
         final int by = top + CRAFTING_BUTTON_Y;
+        if (panel == SideTab.SMITHING) {
+            final ButtonState trash = this.buttonState(PortAVaultMenu.SMITHING_CLEAR_BUTTON, hovered, false);
+            graphics.blit(SMITHING_TEXTURE, left + CRAFTING_SETTINGS_X, by, Math.min(trash.ordinal(), ButtonState.PRESSED.ordinal()) * CRAFTING_BUTTON_SIZE,
+                    SMITHING_TRASH_V, CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE, 256, 256);
+            return;
+        }
         this.renderGreyButton(graphics, left + CRAFTING_SETTINGS_X, by, this.buttonState(CRAFTING_SETTINGS_TOGGLE, hovered, craftingSettingsOpen), SETTINGS_ICON);
         if (!craftingSettingsOpen) {
             return;
@@ -1285,7 +1389,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return Integer.MIN_VALUE;
         }
         if (mouseX >= left + CRAFTING_SETTINGS_X && mouseX < left + CRAFTING_SETTINGS_X + CRAFTING_BUTTON_SIZE) {
-            return CRAFTING_SETTINGS_TOGGLE;
+            return panel == SideTab.SMITHING ? PortAVaultMenu.SMITHING_CLEAR_BUTTON : CRAFTING_SETTINGS_TOGGLE;
+        }
+        if (panel == SideTab.SMITHING) {
+            return Integer.MIN_VALUE;
         }
         final int[] buttons = footerButtons(panel);
         for (int i = 0; i < buttons.length && craftingSettingsOpen; i++) {
@@ -1301,7 +1408,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
         final String key = "simulatedhoses.gui.port_a_vault.";
         final String own = key + (panel == SideTab.CUTTING ? "cutting_" : panel == SideTab.COMPACTING ? "compacting_" : panel == SideTab.PROCESSING ? "processing_"
-                : "crafting_");
+                : panel == SideTab.SMITHING ? "smithing_" : "crafting_");
         final VaultCompactingData compacting = this.menu.compactingData();
         final List<Component> lines = new ArrayList<>();
         switch (button) {
@@ -1309,7 +1416,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 lines.add(Component.translatable(key + (craftingSettingsOpen ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
                 lines.add(clickHint("click_to_toggle"));
             }
-            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_CLEAR_BUTTON -> {
+            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_CLEAR_BUTTON,
+                 PortAVaultMenu.SMITHING_CLEAR_BUTTON -> {
                 lines.add(Component.translatable(own + "clear").withStyle(HEADER_STYLE));
                 final String confirm = panel == SideTab.COMPACTING || panel == SideTab.PROCESSING ? own + "clear_confirm" : key + "crafting_clear_confirm";
                 final String tip = this.clearArmed ? confirm : own + "clear_tip";
@@ -1713,6 +1821,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (upgrade.getItem() instanceof VaultProcessingUpgradeItem) {
             return Component.translatable(key + "processing");
         }
+        if (upgrade.getItem() instanceof VaultSmithingUpgradeItem) {
+            return Component.translatable(key + "smithing");
+        }
         return upgrade.getHoverName();
     }
 
@@ -1860,7 +1971,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     //#region // --- RECIPE VIEWER CLICK AREAS --- //
     public enum RecipeArea {
-        CRAFTING, PROCESSING
+        CRAFTING, PROCESSING, ANVIL, SMITHING
     }
 
     public record RecipeClick(int x, int y, int width, int height, RecipeArea area) {
@@ -1875,7 +1986,201 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (this.processingShown()) {
             return List.of(new RecipeClick(x + ARROW_X - 1, y + ARROW_Y - 1, ARROW_WIDTH + 2, ARROW_HEIGHT + 2, RecipeArea.PROCESSING));
         }
+        if (this.smithingShown()) {
+            return List.of(this.anvilPage ? new RecipeClick(x + ANVIL_ARROW_X, y + ANVIL_ARROW_Y, ANVIL_ARROW_WIDTH, ANVIL_ARROW_HEIGHT, RecipeArea.ANVIL)
+                    : new RecipeClick(x + SMITHING_ARROW_X, y + SMITHING_ARROW_Y, SMITHING_ARROW_WIDTH, SMITHING_ARROW_HEIGHT, RecipeArea.SMITHING));
+        }
         return List.of();
+    }
+    //#endregion
+
+    //#region // --- SMITHING PANEL --- //
+    private boolean smithingShown() {
+        return this.openRightTab == SideTab.SMITHING && this.smithingSlide.getValue() > 0.99F && this.menu.smithingOn();
+    }
+
+    private void renderSmithing(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.smithingSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.smithingSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y;
+        final int v = this.anvilPage ? 0 : SMITHING_TABLE_V;
+        RenderSystem.enableBlend();
+        graphics.blit(SMITHING_TEXTURE, left, top, 0, v, CUTTING_TEXTURE_WIDTH, CRAFTING_HEIGHT, 256, 256);
+        graphics.blit(SMITHING_TEXTURE, left + CUT_BOX_BOTTOM_X, top + CRAFTING_HEIGHT, CUT_BOX_BOTTOM_X, v + CRAFTING_HEIGHT,
+                CUT_BOX_BOTTOM_WIDTH, CUT_BOX_BOTTOM_HEIGHT, 256, 256);
+        RenderSystem.disableBlend();
+        this.renderPanelTitle(graphics, "smithing", left, top);
+        if (this.anvilPage) {
+            this.renderAnvilCost(graphics, left, top);
+            if (this.anvilError()) {
+                this.renderError(graphics, left + ANVIL_ERROR_X, top + ANVIL_ERROR_Y);
+            }
+            this.renderBoxBlock(graphics, left, top, Blocks.ANVIL.defaultBlockState());
+        } else {
+            if (this.smithingShown()) {
+                this.templateIcon.render(this.menu, graphics, partialTicks, this.leftPos, this.topPos);
+                this.baseIcon.render(this.menu, graphics, partialTicks, this.leftPos, this.topPos);
+                this.additionIcon.render(this.menu, graphics, partialTicks, this.leftPos, this.topPos);
+            }
+            if (this.smithingError()) {
+                this.renderError(graphics, left + SMITHING_ERROR_X, top + SMITHING_ERROR_Y);
+            }
+            if (this.armorStand != null) {
+                this.enableBoxScissor(graphics, left, top);
+                InventoryScreen.renderEntityInInventory(graphics, left + ARMOR_STAND_X, top + ARMOR_STAND_Y, ARMOR_STAND_SCALE, new Vector3f(),
+                        ARMOR_STAND_ANGLE, null, this.armorStand);
+                graphics.disableScissor();
+            }
+            this.renderBoxBlock(graphics, left, top, Blocks.SMITHING_TABLE.defaultBlockState());
+        }
+        graphics.blit(SMITHING_TEXTURE, left + this.smithingPageX(), top + SMITHING_PAGE_Y, SMITHING_PAGE_U,
+                this.overSmithingPage(mouseX, mouseY) ? SMITHING_PAGE_HOVER_V : SMITHING_PAGE_V, PAGE_WIDTH, PAGE_HEIGHT, 256, 256);
+        this.renderFooter(graphics, SideTab.SMITHING, left, top, mouseX, mouseY);
+    }
+
+    private void renderAnvilCost(final GuiGraphics graphics, final int left, final int top) {
+        final int cost = this.menu.anvilCost();
+        if (cost <= 0 || this.minecraft.player == null) {
+            return;
+        }
+        final Slot result = this.menu.getSlot(PortAVaultMenu.ANVIL_RESULT_SLOT);
+        final Component text;
+        int color = ANVIL_COST_COLOR;
+        if (!result.hasItem() && cost >= 40 && !this.minecraft.player.getAbilities().instabuild) {
+            text = Component.translatable("container.repair.expensive");
+            color = ANVIL_EXPENSIVE_COLOR;
+        } else if (!result.hasItem()) {
+            return;
+        } else {
+            text = Component.translatable("container.repair.cost", cost);
+            if (!result.mayPickup(this.minecraft.player)) {
+                color = ANVIL_EXPENSIVE_COLOR;
+            }
+        }
+        final int width = this.font.width(text);
+        final float scale = Math.min(ANVIL_COST_SCALE, (float) ANVIL_COST_WIDTH / width);
+        final PoseStack pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(left + ANVIL_COST_X, top + ANVIL_COST_Y, 0);
+        pose.scale(scale, scale, 1.0F);
+        graphics.fill(-1, -1, width + 1, 9, 0x4F000000);
+        graphics.drawString(this.font, text, 0, 0, color);
+        pose.popPose();
+    }
+
+    private int smithingPageX() {
+        return this.anvilPage ? ANVIL_PAGE_X : SMITHING_PAGE_X;
+    }
+
+    private boolean overSmithingPage(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + this.smithingPageX();
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + SMITHING_PAGE_Y;
+        return this.smithingShown() && mouseX >= x && mouseX < x + PAGE_WIDTH && mouseY >= y && mouseY < y + PAGE_HEIGHT;
+    }
+
+    private List<Component> smithingPageTooltip() {
+        final String key = "simulatedhoses.gui.port_a_vault.smithing_page";
+        final List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(key, Component.translatable(key + (this.anvilPage ? ".anvil" : ".smithing")).withStyle(ChatFormatting.GOLD))
+                .withStyle(HEADER_STYLE));
+        for (final String line : Component.translatable(key + "_tip").getString().split("\\n")) {
+            lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(clickHint("click_to_cycle"));
+        return lines;
+    }
+
+    private void tickAnvilName() {
+        if (this.anvilName == null) {
+            return;
+        }
+        final boolean shown = this.smithingShown() && this.anvilPage;
+        this.anvilName.visible = shown;
+        if (!shown && this.anvilName.isFocused()) {
+            this.anvilName.setFocused(false);
+            this.setFocused(null);
+        }
+        final ItemStack input = this.menu.anvilInput();
+        if (!ItemStack.isSameItemSameComponents(input, this.anvilNameFor)) {
+            this.anvilNameFor = input.copy();
+            this.sentAnvilName = input.isEmpty() ? "" : input.getHoverName().getString();
+            this.anvilName.setValue(this.sentAnvilName);
+        }
+        this.anvilName.setEditable(!input.isEmpty());
+    }
+
+    private void tickSmithingTable() {
+        final ItemStack template = this.menu.getSlot(PortAVaultMenu.SMITHING_TEMPLATE_SLOT).getItem();
+        final SmithingTemplateItem item = template.getItem() instanceof final SmithingTemplateItem smithing ? smithing : null;
+        this.templateIcon.tick(EMPTY_TEMPLATE_ICONS);
+        this.baseIcon.tick(item == null ? List.of() : item.getBaseSlotEmptyIcons());
+        this.additionIcon.tick(item == null ? List.of() : item.getAdditionalSlotEmptyIcons());
+        this.dressArmorStand(this.menu.getSlot(PortAVaultMenu.SMITHING_RESULT_SLOT).getItem());
+    }
+
+    private void dressArmorStand(final ItemStack result) {
+        if (this.armorStand == null || ItemStack.matches(result, this.armorStandFor)) {
+            return;
+        }
+        this.armorStandFor = result.copy();
+        for (final EquipmentSlot slot : EquipmentSlot.values()) {
+            this.armorStand.setItemSlot(slot, ItemStack.EMPTY);
+        }
+        if (!result.isEmpty()) {
+            this.armorStand.setItemSlot(result.getItem() instanceof final ArmorItem armor ? armor.getEquipmentSlot() : EquipmentSlot.OFFHAND, result.copy());
+        }
+    }
+
+    private void renderError(final GuiGraphics graphics, final int x, final int y) {
+        graphics.blit(SMITHING_TEXTURE, x, y, ERROR_U, ERROR_V, ERROR_WIDTH, ERROR_HEIGHT, 256, 256);
+    }
+
+    private boolean anvilError() {
+        return (this.menu.getSlot(PortAVaultMenu.ANVIL_LEFT_SLOT).hasItem() || this.menu.getSlot(PortAVaultMenu.ANVIL_RIGHT_SLOT).hasItem())
+                && !this.menu.getSlot(PortAVaultMenu.ANVIL_RESULT_SLOT).hasItem();
+    }
+
+    private boolean smithingError() {
+        return this.menu.getSlot(PortAVaultMenu.SMITHING_TEMPLATE_SLOT).hasItem() && this.menu.getSlot(PortAVaultMenu.SMITHING_BASE_SLOT).hasItem()
+                && this.menu.getSlot(PortAVaultMenu.SMITHING_ADDITION_SLOT).hasItem() && !this.menu.getSlot(PortAVaultMenu.SMITHING_RESULT_SLOT).hasItem();
+    }
+
+    @Nullable
+    private Component smithingTooltip(final double mouseX, final double mouseY) {
+        if (!this.smithingShown() || this.anvilPage) {
+            return null;
+        }
+        Component tip = null;
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + SMITHING_ERROR_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + SMITHING_ERROR_Y;
+        if (this.smithingError() && mouseX >= x && mouseX < x + ERROR_WIDTH && mouseY >= y && mouseY < y + ERROR_HEIGHT) {
+            tip = SMITHING_ERROR_TOOLTIP;
+        }
+        if (this.hoveredSlot != null) {
+            final ItemStack template = this.menu.getSlot(PortAVaultMenu.SMITHING_TEMPLATE_SLOT).getItem();
+            final int index = this.hoveredSlot.index;
+            if (template.isEmpty()) {
+                if (index == PortAVaultMenu.SMITHING_TEMPLATE_SLOT) {
+                    tip = MISSING_TEMPLATE_TOOLTIP;
+                }
+            } else if (template.getItem() instanceof final SmithingTemplateItem item && !this.hoveredSlot.hasItem()) {
+                if (index == PortAVaultMenu.SMITHING_BASE_SLOT) {
+                    tip = item.getBaseSlotDescription();
+                } else if (index == PortAVaultMenu.SMITHING_ADDITION_SLOT) {
+                    tip = item.getAdditionSlotDescription();
+                }
+            }
+        }
+        return tip;
+    }
+
+    private void sendAnvilName(final String name) {
+        if (!name.equals(this.sentAnvilName) && !this.menu.anvilInput().isEmpty()) {
+            this.sentAnvilName = name;
+            PacketDistributor.sendToServer(new PortAVaultPackets.RenameAnvil(this.menu.containerId, name));
+        }
     }
     //#endregion
 
@@ -2225,6 +2530,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, this.pageTooltip(), mouseX, mouseY);
             return;
         }
+        if (this.overSmithingPage(mouseX, mouseY)) {
+            graphics.renderComponentTooltip(this.font, this.smithingPageTooltip(), mouseX, mouseY);
+            return;
+        }
+        final Component smithingTip = this.smithingTooltip(mouseX, mouseY);
+        if (smithingTip != null) {
+            graphics.renderTooltip(this.font, this.font.split(smithingTip, SMITHING_TOOLTIP_WIDTH), mouseX, mouseY);
+            return;
+        }
         if (this.overFeed(mouseX, mouseY)) {
             graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_feed", this.menu.processingData().autoFeed()), mouseX, mouseY);
             return;
@@ -2355,6 +2669,22 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         }
         if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultProcessingUpgradeItem) {
             this.toggleTab(SideTab.PROCESSING);
+            return true;
+        }
+        if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultSmithingUpgradeItem) {
+            this.toggleTab(SideTab.SMITHING);
+            return true;
+        }
+        if ((button == 0 || button == 1) && this.overSmithingPage(mouseX, mouseY)) {
+            this.anvilPage = !this.anvilPage;
+            this.menu.setSmithingVisible(this.smithingShown(), this.anvilPage);
+            this.tickAnvilName();
+            this.playUiSound(SoundEvents.BOOK_PAGE_TURN, 1, 1);
+            return true;
+        }
+        if (this.anvilName != null && this.anvilName.visible && this.anvilName.isMouseOver(mouseX, mouseY) && !this.anvilName.isFocused()) {
+            this.setFocused(this.anvilName);
+            this.anvilName.setFocused(true);
             return true;
         }
         if (button == 0 && this.overMute(mouseX, mouseY)) {

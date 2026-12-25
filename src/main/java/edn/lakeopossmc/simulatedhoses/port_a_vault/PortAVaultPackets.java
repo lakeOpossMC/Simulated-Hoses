@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -25,6 +26,7 @@ public final class PortAVaultPackets {
                 .playToServer(Category.TYPE, Category.CODEC, PortAVaultPackets::onCategory)
                 .playToServer(FillCrafting.TYPE, FillCrafting.CODEC, PortAVaultPackets::onFillCrafting)
                 .playToServer(FillCutting.TYPE, FillCutting.CODEC, PortAVaultPackets::onFillCutting)
+                .playToServer(RenameAnvil.TYPE, RenameAnvil.CODEC, PortAVaultPackets::onRenameAnvil)
                 .playToServer(OpenWorn.TYPE, OpenWorn.CODEC, (packet, context) -> PortAVaultItem.openWorn(context.player()))
                 .playToServer(WornHatch.TYPE, WornHatch.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
@@ -84,6 +86,26 @@ public final class PortAVaultPackets {
         if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
             menu.fillCutting(packet.recipe(), packet.max());
             menu.broadcastChanges();
+        }
+    }
+
+    private static void onRenameAnvil(final RenameAnvil packet, final IPayloadContext context) {
+        if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+            menu.renameAnvil(packet.name());
+            menu.broadcastChanges();
+        }
+    }
+
+    public record RenameAnvil(int containerId, String name) implements CustomPacketPayload {
+        public static final Type<RenameAnvil> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_rename_anvil"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RenameAnvil> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RenameAnvil::containerId,
+                ByteBufCodecs.stringUtf8(AnvilMenu.MAX_NAME_LENGTH * 4), RenameAnvil::name,
+                RenameAnvil::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 

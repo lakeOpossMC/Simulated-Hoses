@@ -10,7 +10,8 @@
 		"MixinEntityStepSound",
 		"MixinFlowingFluidDye",
 		"WolfCollarAccessor",
-		"CatCollarAccessor"
+		"CatCollarAccessor",
+		"MixinAnvilMenu"
 	],
 	"client": [
 		"MixinValueSettingsClient",

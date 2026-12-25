@@ -15,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -164,6 +166,41 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     public static final int FEEDING_CLEAR_BUTTON = FEEDING_FILTER_OFFSET + COMPACTING_CLEAR_BUTTON;
     private final Container processingSlots;
     private boolean processingVisible;
+    public static final int ANVIL_LEFT_X = CRAFTING_PANEL_LEFT + 18;
+    public static final int ANVIL_RIGHT_X = CRAFTING_PANEL_LEFT + 55;
+    public static final int ANVIL_INPUT_Y = CRAFTING_PANEL_Y + 51;
+    public static final int ANVIL_RESULT_X = CRAFTING_PANEL_LEFT + 96;
+    public static final int ANVIL_RESULT_Y = CRAFTING_PANEL_Y + 51;
+    public static final int SMITHING_TEMPLATE_X = CRAFTING_PANEL_LEFT + 15;
+    public static final int SMITHING_BASE_X = CRAFTING_PANEL_LEFT + 33;
+    public static final int SMITHING_ADDITION_X = CRAFTING_PANEL_LEFT + 51;
+    public static final int SMITHING_INPUT_Y = CRAFTING_PANEL_Y + 23;
+    public static final int SMITHING_RESULT_X = CRAFTING_PANEL_LEFT + 51;
+    public static final int SMITHING_RESULT_Y = CRAFTING_PANEL_Y + 55;
+    public static final int ANVIL_LEFT_SLOT = PROCESSING_OUTPUT_SLOT + 1;
+    public static final int ANVIL_RIGHT_SLOT = ANVIL_LEFT_SLOT + 1;
+    public static final int ANVIL_RESULT_SLOT = ANVIL_RIGHT_SLOT + 1;
+    public static final int SMITHING_TEMPLATE_SLOT = ANVIL_RESULT_SLOT + 1;
+    public static final int SMITHING_BASE_SLOT = SMITHING_TEMPLATE_SLOT + 1;
+    public static final int SMITHING_ADDITION_SLOT = SMITHING_BASE_SLOT + 1;
+    public static final int SMITHING_RESULT_SLOT = SMITHING_ADDITION_SLOT + 1;
+    public static final int SMITHING_CLEAR_BUTTON = 95;
+    private final Container smithingSlots;
+    private final ResultContainer anvilResult = new ResultContainer();
+    private final ResultContainer smithResult = new ResultContainer();
+    @Nullable
+    private VaultSmithing.Anvil anvil;
+    @Nullable
+    private VaultSmithing.Table table;
+    private String itemName = "";
+    private ItemStack nameFor = ItemStack.EMPTY;
+    private int anvilCost;
+    private final DataSlot anvilCostSlot;
+    @Nullable
+    private ItemContainerContents smithingFor;
+    private boolean smithingWasOn;
+    private boolean smithingVisible;
+    private boolean anvilPage = true;
 
     // * The upgrades that keep a list of filters
     public enum FilterTarget {
@@ -290,6 +327,14 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.addSlot(new ProcessingSlot(VaultProcessingData.INPUT, PROCESSING_INPUT_X, PROCESSING_INPUT_Y));
         this.addSlot(new ProcessingSlot(VaultProcessingData.FUEL, PROCESSING_FUEL_X, PROCESSING_FUEL_Y));
         this.addSlot(new ProcessingSlot(VaultProcessingData.OUTPUT, PROCESSING_OUTPUT_X, PROCESSING_OUTPUT_Y));
+        this.smithingSlots = access != null ? new VaultSmithingSlots(access, this::updateSmithingResults) : new SimpleContainer(VaultSmithingData.SLOTS);
+        this.addSlot(new SmithingInputSlot(VaultSmithingData.LEFT, ANVIL_LEFT_X, ANVIL_INPUT_Y, true));
+        this.addSlot(new SmithingInputSlot(VaultSmithingData.RIGHT, ANVIL_RIGHT_X, ANVIL_INPUT_Y, true));
+        this.addSlot(new SmithingResultSlot(this.anvilResult, ANVIL_RESULT_X, ANVIL_RESULT_Y, true));
+        this.addSlot(new SmithingInputSlot(VaultSmithingData.TEMPLATE, SMITHING_TEMPLATE_X, SMITHING_INPUT_Y, false));
+        this.addSlot(new SmithingInputSlot(VaultSmithingData.BASE, SMITHING_BASE_X, SMITHING_INPUT_Y, false));
+        this.addSlot(new SmithingInputSlot(VaultSmithingData.ADDITION, SMITHING_ADDITION_X, SMITHING_INPUT_Y, false));
+        this.addSlot(new SmithingResultSlot(this.smithResult, SMITHING_RESULT_X, SMITHING_RESULT_Y, false));
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -368,6 +413,19 @@ public class PortAVaultMenu extends AbstractContainerMenu {
                 this.value = value;
             }
         });
+        this.anvilCostSlot = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? PortAVaultMenu.this.anvilCost : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
     }
 
     //#region // --- UPGRADES --- //
@@ -425,6 +483,13 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.access != null && (id >= PROCESSING_AUTO_BUTTON && id <= PROCESSING_FEED_BUTTON || isFilterButton(id - PROCESSING_FILTER_OFFSET)
                 || isFilterButton(id - FEEDING_FILTER_OFFSET))) {
             return this.processingButton(id);
+        }
+        if (this.access != null && id == SMITHING_CLEAR_BUTTON) {
+            if (!this.smithingOn()) {
+                return false;
+            }
+            this.clearUpgradeInventory(this.smithingSlots);
+            return true;
         }
         if (this.access != null && id >= CUTTING_RECIPE_BUTTON && id < COMPACTING_MOVE_BUTTON) {
             return this.selectCuttingRecipe(id - CUTTING_RECIPE_BUTTON);
@@ -1265,6 +1330,215 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     }
     //#endregion
 
+    //#region // --- SMITHING UPGRADE --- //
+    public boolean smithingOn() {
+        if (this.access == null) {
+            final int slot = this.smithingUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultSmithingUpgradeItem.slotIn(upgrades);
+        return slot >= 0 && upgrades.isOn(slot);
+    }
+
+    private boolean smithingUsable(final boolean anvilPage) {
+        return this.access == null ? this.smithingVisible && this.anvilPage == anvilPage && this.smithingOn() : this.smithingOn();
+    }
+
+    public void setSmithingVisible(final boolean visible, final boolean anvilPage) {
+        this.smithingVisible = visible;
+        this.anvilPage = anvilPage;
+    }
+
+    public int smithingUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultSmithingUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public int anvilCost() {
+        return this.anvilCostSlot.get();
+    }
+
+    public ItemStack anvilInput() {
+        return this.smithingSlots.getItem(VaultSmithingData.LEFT);
+    }
+
+    private VaultSmithing.Anvil anvil() {
+        if (this.anvil == null) {
+            this.anvil = new VaultSmithing.Anvil(this.player.getInventory());
+        }
+        return this.anvil;
+    }
+
+    private VaultSmithing.Table table() {
+        if (this.table == null) {
+            this.table = new VaultSmithing.Table(this.player.getInventory());
+        }
+        return this.table;
+    }
+
+    private void updateSmithingResults() {
+        if (!(this.player instanceof ServerPlayer) || !(this.smithingSlots instanceof final VaultSmithingSlots slots)) {
+            return;
+        }
+        this.smithingFor = slots.stored();
+        this.smithingWasOn = this.smithingOn();
+        if (!this.smithingWasOn) {
+            this.anvilResult.setItem(0, ItemStack.EMPTY);
+            this.smithResult.setItem(0, ItemStack.EMPTY);
+            this.anvilCost = 0;
+            return;
+        }
+        final ItemStack left = slots.getItem(VaultSmithingData.LEFT);
+        if (!ItemStack.isSameItemSameComponents(left, this.nameFor)) {
+            this.nameFor = left.copy();
+            this.itemName = left.isEmpty() ? "" : left.getHoverName().getString();
+        }
+        final VaultSmithing.Anvil anvil = this.anvil();
+        anvil.setItemName(this.itemName);
+        anvil.getSlot(AnvilMenu.INPUT_SLOT).set(left.copy());
+        anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(slots.getItem(VaultSmithingData.RIGHT).copy());
+        this.anvilResult.setItem(0, anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy());
+        this.anvilCost = anvil.getCost();
+        final VaultSmithing.Table table = this.table();
+        table.getSlot(SmithingMenu.TEMPLATE_SLOT).set(slots.getItem(VaultSmithingData.TEMPLATE).copy());
+        table.getSlot(SmithingMenu.BASE_SLOT).set(slots.getItem(VaultSmithingData.BASE).copy());
+        table.getSlot(SmithingMenu.ADDITIONAL_SLOT).set(slots.getItem(VaultSmithingData.ADDITION).copy());
+        this.smithResult.setItem(0, table.getSlot(SmithingMenu.RESULT_SLOT).getItem().copy());
+    }
+
+    public void renameAnvil(final String name) {
+        if (this.access == null || !this.smithingOn() || name.length() > AnvilMenu.MAX_NAME_LENGTH) {
+            return;
+        }
+        this.itemName = name;
+        this.updateSmithingResults();
+    }
+
+    private boolean smithingMayPickup(final Player player, final boolean anvilPage, final boolean hasItem) {
+        if (!hasItem || !this.smithingUsable(anvilPage)) {
+            return false;
+        }
+        if (this.access == null) {
+            final int cost = this.anvilCost();
+            return !anvilPage || (player.getAbilities().instabuild || player.experienceLevel >= cost) && cost > 0;
+        }
+        this.updateSmithingResults();
+        return anvilPage ? this.anvil().getSlot(AnvilMenu.RESULT_SLOT).mayPickup(player) : this.table().getSlot(SmithingMenu.RESULT_SLOT).mayPickup(player);
+    }
+
+    private void finishSmithing(final Player player, final ItemStack taken, final boolean anvilPage) {
+        if (this.access == null) {
+            return;
+        }
+        this.updateSmithingResults();
+        if (anvilPage) {
+            final VaultSmithing.Anvil anvil = this.anvil();
+            anvil.getSlot(AnvilMenu.RESULT_SLOT).onTake(player, taken);
+            final ItemStack left = anvil.getSlot(AnvilMenu.INPUT_SLOT).getItem().copy();
+            final ItemStack right = anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().copy();
+            this.smithingSlots.setItem(VaultSmithingData.LEFT, left);
+            this.smithingSlots.setItem(VaultSmithingData.RIGHT, right);
+            this.playAtVault(SoundEvents.ANVIL_USE);
+        } else {
+            final VaultSmithing.Table table = this.table();
+            table.getSlot(SmithingMenu.RESULT_SLOT).onTake(player, taken);
+            final ItemStack template = table.getSlot(SmithingMenu.TEMPLATE_SLOT).getItem().copy();
+            final ItemStack base = table.getSlot(SmithingMenu.BASE_SLOT).getItem().copy();
+            final ItemStack addition = table.getSlot(SmithingMenu.ADDITIONAL_SLOT).getItem().copy();
+            this.smithingSlots.setItem(VaultSmithingData.TEMPLATE, template);
+            this.smithingSlots.setItem(VaultSmithingData.BASE, base);
+            this.smithingSlots.setItem(VaultSmithingData.ADDITION, addition);
+            this.playAtVault(SoundEvents.SMITHING_TABLE_USE);
+        }
+        this.access.vaultChanged();
+        this.updateSmithingResults();
+    }
+
+    private void playAtVault(final SoundEvent sound) {
+        final Vec3 at = this.access instanceof final PortAVaultBlockEntity vault ? Vec3.atCenterOf(vault.getBlockPos()) : this.player.position();
+        this.player.level().playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 1.0F, this.player.level().random.nextFloat() * 0.1F + 0.9F);
+    }
+
+    private ItemStack quickSmith(final Player player, final SmithingResultSlot slot) {
+        if (!slot.mayPickup(player)) {
+            return ItemStack.EMPTY;
+        }
+        final ItemStack stack = slot.getItem();
+        final ItemStack copy = stack.copy();
+        if (!this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
+            return ItemStack.EMPTY;
+        }
+        if (!stack.isEmpty()) {
+            player.drop(stack.copy(), false);
+        }
+        slot.set(ItemStack.EMPTY);
+        this.finishSmithing(player, copy, slot.anvilPage);
+        return copy;
+    }
+
+    private class SmithingInputSlot extends Slot {
+        private final int input;
+        private final boolean anvilPage;
+
+        SmithingInputSlot(final int index, final int x, final int y, final boolean anvilPage) {
+            super(PortAVaultMenu.this.smithingSlots, index, x, y);
+            this.input = index;
+            this.anvilPage = anvilPage;
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.smithingUsable(this.anvilPage);
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return PortAVaultMenu.this.smithingUsable(this.anvilPage) && VaultStorage.canStore(stack)
+                    && (this.anvilPage || PortAVaultMenu.this.table().getSlot(this.input - VaultSmithingData.TEMPLATE).mayPlace(stack));
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.smithingUsable(this.anvilPage);
+        }
+    }
+
+    private class SmithingResultSlot extends Slot {
+        private final boolean anvilPage;
+
+        SmithingResultSlot(final ResultContainer result, final int x, final int y, final boolean anvilPage) {
+            super(result, 0, x, y);
+            this.anvilPage = anvilPage;
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.smithingUsable(this.anvilPage);
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.smithingMayPickup(player, this.anvilPage, this.hasItem());
+        }
+
+        @Override
+        public void onTake(final Player player, final ItemStack stack) {
+            PortAVaultMenu.this.finishSmithing(player, stack, this.anvilPage);
+            super.onTake(player, stack);
+        }
+    }
+    //#endregion
+
     private class CutInputSlot extends Slot {
         CutInputSlot() {
             super(PortAVaultMenu.this.cutInput, 0, CUTTING_INPUT_X, CUTTING_INPUT_Y);
@@ -1569,8 +1843,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (index == CUTTING_RESULT_SLOT) {
             return this.quickCut(player, slot);
         }
+        if (slot instanceof final SmithingResultSlot result) {
+            return this.quickSmith(player, result);
+        }
         if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable() || index == CUTTING_INPUT_SLOT && !this.cuttingUsable()
-                || index >= PROCESSING_INPUT_SLOT && index <= PROCESSING_OUTPUT_SLOT && !this.processingUsable()) {
+                || index >= PROCESSING_INPUT_SLOT && index <= PROCESSING_OUTPUT_SLOT && !this.processingUsable()
+                || index >= ANVIL_LEFT_SLOT && index <= SMITHING_ADDITION_SLOT && !this.smithingOn()) {
             return ItemStack.EMPTY;
         }
         if (index == PROCESSING_OUTPUT_SLOT) {
@@ -1612,6 +1890,9 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.cutInput instanceof final VaultCuttingInput input && (!input.stored().equals(this.cutResultFor)
                 || !Objects.equals(this.cuttingData().recipe().orElse(null), this.cutRecipeFor) || this.cuttingOn() != this.cutWasOn)) {
             this.updateCuttingResult();
+        }
+        if (this.smithingSlots instanceof final VaultSmithingSlots slots && (!slots.stored().equals(this.smithingFor) || this.smithingOn() != this.smithingWasOn)) {
+            this.updateSmithingResults();
         }
         super.broadcastChanges();
         if (this.access != null && this.player instanceof final ServerPlayer serverPlayer) {
