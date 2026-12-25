@@ -873,28 +873,15 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
     protected void collectImplicitComponents(final DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         components.set(HoseDataComponents.VAULT_CHARGE.get(), this.charge);
-        final VaultContents contents = this.storage.toContents();
-        if (!contents.isEmpty()) {
-            components.set(HoseDataComponents.VAULT_CONTENTS.get(), contents);
-        }
+        components.set(HoseDataComponents.VAULT_CONTENTS.get(), this.storage.toContents());
         if (this.owner != null) {
             components.set(HoseDataComponents.VAULT_OWNER.get(), this.owner);
         }
-        if (this.locked) {
-            components.set(HoseDataComponents.VAULT_LOCKED.get(), true);
-        }
-        if (!this.enchantments.isEmpty()) {
-            components.set(DataComponents.ENCHANTMENTS, this.enchantments);
-        }
-        if (!this.upgrades.isEmpty()) {
-            components.set(HoseDataComponents.VAULT_UPGRADES.get(), this.upgrades);
-        }
-        if (!this.categories.isEmpty()) {
-            components.set(HoseDataComponents.VAULT_CATEGORIES.get(), ItemContainerContents.fromItems(this.categories));
-        }
-        if (!this.settings.equals(VaultSettings.DEFAULT)) {
-            components.set(HoseDataComponents.VAULT_SETTINGS.get(), this.settings);
-        }
+        components.set(HoseDataComponents.VAULT_LOCKED.get(), this.locked);
+        components.set(DataComponents.ENCHANTMENTS, this.enchantments);
+        components.set(HoseDataComponents.VAULT_UPGRADES.get(), this.upgrades);
+        components.set(HoseDataComponents.VAULT_CATEGORIES.get(), ItemContainerContents.fromItems(this.categories));
+        components.set(HoseDataComponents.VAULT_SETTINGS.get(), this.settings);
     }
 
     @Override

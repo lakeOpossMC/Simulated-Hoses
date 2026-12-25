@@ -7,6 +7,9 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
@@ -19,6 +22,7 @@ import edn.lakeopossmc.simulatedhoses.items.SuperSoakerItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -61,7 +65,13 @@ public final class HoseItems {
 
     public static final DeferredItem<PortAVaultItem> PORT_A_VAULT = ITEMS.register(
             "port_a_vault",
-            () -> new PortAVaultItem(HoseBlocks.PORT_A_VAULT.get(), new Item.Properties().stacksTo(1).attributes(PortAVaultItem.armor()))
+            () -> new PortAVaultItem(HoseBlocks.PORT_A_VAULT.get(), new Item.Properties().stacksTo(1).attributes(PortAVaultItem.armor())
+                    .component(HoseDataComponents.VAULT_CHARGE.get(), 0)
+                    .component(HoseDataComponents.VAULT_CONTENTS.get(), VaultContents.EMPTY)
+                    .component(HoseDataComponents.VAULT_LOCKED.get(), false)
+                    .component(HoseDataComponents.VAULT_UPGRADES.get(), VaultUpgrades.EMPTY)
+                    .component(HoseDataComponents.VAULT_CATEGORIES.get(), ItemContainerContents.EMPTY)
+                    .component(HoseDataComponents.VAULT_SETTINGS.get(), VaultSettings.DEFAULT))
     );
 
     public static final DeferredItem<VaultCraftingUpgradeItem> PORT_A_VAULT_CRAFTING_UPGRADE = ITEMS.register("port_a_vault_crafting_upgrade",
