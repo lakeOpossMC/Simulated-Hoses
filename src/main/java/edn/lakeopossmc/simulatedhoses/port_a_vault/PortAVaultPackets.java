@@ -6,6 +6,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -23,6 +24,7 @@ public final class PortAVaultPackets {
                 .playToServer(Click.TYPE, Click.CODEC, PortAVaultPackets::onClick)
                 .playToServer(Category.TYPE, Category.CODEC, PortAVaultPackets::onCategory)
                 .playToServer(FillCrafting.TYPE, FillCrafting.CODEC, PortAVaultPackets::onFillCrafting)
+                .playToServer(FillCutting.TYPE, FillCutting.CODEC, PortAVaultPackets::onFillCutting)
                 .playToServer(OpenWorn.TYPE, OpenWorn.CODEC, (packet, context) -> PortAVaultItem.openWorn(context.player()))
                 .playToServer(WornHatch.TYPE, WornHatch.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
@@ -72,6 +74,28 @@ public final class PortAVaultPackets {
         if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
             menu.fillCraftingGrid(packet.ingredients(), packet.max());
             menu.broadcastChanges();
+        }
+    }
+
+    // * JEI's recipe transfer
+    private static void onFillCutting(final FillCutting packet, final IPayloadContext context) {
+        if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+            menu.fillCutting(packet.recipe(), packet.max());
+            menu.broadcastChanges();
+        }
+    }
+
+    public record FillCutting(int containerId, ResourceLocation recipe, boolean max) implements CustomPacketPayload {
+        public static final Type<FillCutting> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_fill_cutting"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FillCutting> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FillCutting::containerId,
+                ResourceLocation.STREAM_CODEC, FillCutting::recipe,
+                ByteBufCodecs.BOOL, FillCutting::max,
+                FillCutting::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 

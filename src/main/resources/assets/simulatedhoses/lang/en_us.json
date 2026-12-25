@@ -18,6 +18,7 @@
   "block.simulatedhoses.brass_funnel_attachment": "Brass Funnel Attachment",
   "block.simulatedhoses.port_a_vault": "Port-a-Vault",
   "item.simulatedhoses.port_a_vault_crafting_upgrade": "Crafting Upgrade",
+  "item.simulatedhoses.port_a_vault_cutting_upgrade": "Cutting Upgrade",
   "item.simulatedhoses.clamp": "Clamp",
   "item.simulatedhoses.large_clamp": "Large Clamp",
   "item.simulatedhoses.clamp.colored": "%s Clamp",
@@ -107,6 +108,13 @@
   "simulatedhoses.gui.port_a_vault.crafting_refill_tip": "Slots that run out will refill the\nsame item from the vault, including\nany nested inventories",
   "simulatedhoses.gui.port_a_vault.crafting_needed": "Crafting Upgrade required.",
 
+  "simulatedhoses.gui.port_a_vault.cutting": "Cutting",
+  "simulatedhoses.gui.port_a_vault.cutting_clear": "Clear Input",
+  "simulatedhoses.gui.port_a_vault.cutting_clear_tip": "Puts the input item back \ninto the vault",
+  "simulatedhoses.gui.port_a_vault.cutting_refill_tip": "When the input runs out, it refills\nmore of the same item from the vault,\nincluding any nested inventories",
+  "simulatedhoses.gui.port_a_vault.cutting_extra": "+ %s %s",
+  "simulatedhoses.gui.port_a_vault.cutting_extra_chance": "+ %s %s (%s%%)",
+  "simulatedhoses.gui.port_a_vault.cutting_needed": "Cutting Upgrade required.",
 
 
 

@@ -3,12 +3,15 @@ package edn.lakeopossmc.simulatedhoses.compat.jei;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import com.simibubi.create.content.kinetics.saw.CuttingRecipe;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.recipe.RecipeType;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 // --- JEI: ONLY LOADED WHEN JEI IS INSTALLED --- //
 @JeiPlugin
@@ -36,5 +39,9 @@ public final class HoseJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeTransferHandlers(final IRecipeTransferRegistration registration) {
         registration.addRecipeTransferHandler(new VaultCraftingTransfer(registration.getTransferHelper()), RecipeTypes.CRAFTING);
+        registration.addRecipeTransferHandler(new VaultCuttingTransfer<>(registration.getTransferHelper(), RecipeTypes.STONECUTTING), RecipeTypes.STONECUTTING);
+        final RecipeType<RecipeHolder<CuttingRecipe>> sawing =
+                RecipeType.createRecipeHolderType(ResourceLocation.fromNamespaceAndPath("create", "sawing"));
+        registration.addRecipeTransferHandler(new VaultCuttingTransfer<>(registration.getTransferHelper(), sawing), sawing);
     }
 }

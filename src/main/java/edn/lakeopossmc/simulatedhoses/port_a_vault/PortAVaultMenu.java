@@ -28,6 +28,7 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import net.minecraft.network.chat.Component;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 // --- PORT-A-VAULT MENU --- //
@@ -61,6 +63,8 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private final DataSlot upgradesOn;
     private final DataSlot settings;
     private final DataSlot appearance;
+    private final DataSlot cuts;
+    private int cutCount;
     public static final int SETTINGS_BUTTON = VaultUpgrades.SLOTS;
     private static final int GLINT_BIT = 1 << 8;
     public static final int CATEGORIES_PANEL_RIGHT = 11;
@@ -96,6 +100,28 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private ItemContainerContents resultFor;
     private boolean resultWasOn;
     private boolean craftingVisible;
+    public static final int CUTTING_PANEL_LEFT = CRAFTING_PANEL_LEFT;
+    public static final int CUTTING_PANEL_Y = CRAFTING_PANEL_Y;
+    public static final int CUTTING_WIDTH = CRAFTING_WIDTH;
+    public static final int CUTTING_INPUT_X = CUTTING_PANEL_LEFT + 6;
+    public static final int CUTTING_INPUT_Y = CUTTING_PANEL_Y + 38;
+    public static final int CUTTING_RESULT_X = CUTTING_PANEL_LEFT + 108;
+    public static final int CUTTING_RESULT_Y = CUTTING_PANEL_Y + 38;
+    public static final int CUTTING_INPUT_SLOT = CRAFTING_RESULT_SLOT + 1;
+    public static final int CUTTING_RESULT_SLOT = CUTTING_INPUT_SLOT + 1;
+    public static final int CUTTING_CLEAR_BUTTON = 67;
+    public static final int CUTTING_TARGET_BUTTON = 68;
+    public static final int CUTTING_REFILL_BUTTON = 69;
+    public static final int CUTTING_RECIPE_BUTTON = 100;
+    private final Container cutInput;
+    private final ResultContainer cutResult = new ResultContainer();
+    @Nullable
+    private ItemContainerContents cutResultFor;
+    @Nullable
+    private ResourceLocation cutRecipeFor;
+    private boolean cutWasOn;
+    private boolean cuttingVisible;
+    private long lastCutTick;
 
     // * Client side, opened by the server
     public PortAVaultMenu(final int id, final Inventory inventory, final RegistryFriendlyByteBuf extraData) {
@@ -181,6 +207,9 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             this.addSlot(new GridSlot(i));
         }
         this.addSlot(new CraftResultSlot());
+        this.cutInput = access != null ? new VaultCuttingInput(access, this::updateCuttingResult) : new SimpleContainer(1);
+        this.addSlot(new CutInputSlot());
+        this.addSlot(new CutResultSlot());
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -200,6 +229,19 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             @Override
             public int get() {
                 return access != null ? access.color().ordinal() | (access.isEnchanted() ? GLINT_BIT : 0) : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+        this.cuts = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? PortAVaultMenu.this.cutCount & 0xFFFF : this.value;
             }
 
             @Override
@@ -266,6 +308,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         }
         if (this.access != null && id >= CRAFTING_CLEAR_BUTTON && id <= CRAFTING_REFILL_BUTTON) {
             return this.craftingButton(id);
+        }
+        if (this.access != null && id >= CUTTING_CLEAR_BUTTON && id <= CUTTING_REFILL_BUTTON) {
+            return this.cuttingButton(id);
+        }
+        if (this.access != null && id >= CUTTING_RECIPE_BUTTON) {
+            return this.selectCuttingRecipe(id - CUTTING_RECIPE_BUTTON);
         }
         if (this.access == null || id < 0 || id >= VaultUpgrades.SLOTS) {
             return false;
@@ -578,6 +626,252 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     }
     //#endregion
 
+    //#region // --- CUTTING UPGRADE --- //
+    public boolean cuttingOn() {
+        if (this.access == null) {
+            final int slot = this.cuttingUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCuttingUpgradeItem.slotIn(upgrades);
+        return slot >= 0 && upgrades.isOn(slot);
+    }
+
+    private boolean cuttingUsable() {
+        return this.access == null ? this.cuttingVisible && this.cuttingOn() : this.cuttingOn();
+    }
+
+    public void setCuttingVisible(final boolean visible) {
+        this.cuttingVisible = visible;
+    }
+
+    public int cuttingUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultCuttingUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public VaultCuttingData cuttingData() {
+        final int slot = this.cuttingUpgradeSlot();
+        return slot < 0 ? VaultCuttingData.DEFAULT : VaultCuttingUpgradeItem.data(this.upgrade(slot));
+    }
+
+    public ItemStack cuttingInput() {
+        return this.cutInput.getItem(0);
+    }
+
+    private void setCuttingData(final VaultCuttingData data) {
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCuttingUpgradeItem.slotIn(upgrades);
+        if (slot >= 0) {
+            this.access.setUpgrades(upgrades.with(slot, VaultCuttingUpgradeItem.withData(upgrades.items().get(slot), data)));
+            this.access.vaultChanged();
+        }
+    }
+
+    @Nullable
+    private VaultCutting.Option selectedCut() {
+        final Optional<ResourceLocation> recipe = this.cuttingData().recipe();
+        return recipe.isEmpty() ? null : VaultCutting.find(this.player.level(), this.cutInput.getItem(0), recipe.get());
+    }
+
+    private void updateCuttingResult() {
+        if (!(this.player instanceof ServerPlayer) || !(this.cutInput instanceof final VaultCuttingInput input)) {
+            return;
+        }
+        this.cutResultFor = input.stored();
+        this.cutRecipeFor = this.cuttingData().recipe().orElse(null);
+        this.cutWasOn = this.cuttingOn();
+        final VaultCutting.Option option = this.cutWasOn ? this.selectedCut() : null;
+        this.cutResult.setItem(0, option == null ? ItemStack.EMPTY : option.result().copy());
+    }
+
+    private boolean selectCuttingRecipe(final int index) {
+        if (!this.cuttingOn()) {
+            return false;
+        }
+        final List<VaultCutting.Option> options = VaultCutting.options(this.player.level(), this.cutInput.getItem(0));
+        if (index < 0 || index >= options.size()) {
+            return false;
+        }
+        this.setCuttingData(this.cuttingData().withRecipe(options.get(index).id()));
+        this.updateCuttingResult();
+        return true;
+    }
+
+    private boolean cuttingButton(final int id) {
+        if (!this.cuttingOn()) {
+            return false;
+        }
+        switch (id) {
+            case CUTTING_CLEAR_BUTTON -> this.clearUpgradeInventory(this.cutInput);
+            case CUTTING_TARGET_BUTTON -> this.setCuttingData(this.cuttingData().toggledTarget());
+            case CUTTING_REFILL_BUTTON -> this.setCuttingData(this.cuttingData().toggledRefill());
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void finishCut(final Player player, final boolean extrasToVault) {
+        if (this.access == null) {
+            return;
+        }
+        final VaultCutting.Option option = this.selectedCut();
+        final ItemStack before = this.cutInput.getItem(0).copyWithCount(1);
+        this.cutInput.removeItem(0, 1);
+        final VaultStorage storage = this.access.vaultStorage();
+        if (option != null) {
+            for (final ItemStack extra : VaultCutting.rollExtras(option, player.getRandom())) {
+                final ItemStack left = extrasToVault ? extra.copyWithCount(extra.getCount() - storage.insert(extra, extra.getCount(), false)) : extra;
+                if (!left.isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(left);
+                }
+            }
+        }
+        if (this.cutInput.getItem(0).isEmpty() && !before.isEmpty() && this.cuttingData().refill()) {
+            final List<VaultSources.Taken> from = new ArrayList<>();
+            final ItemStack refill = VaultSources.take(storage, before, before.getMaxStackSize(), from);
+            if (!refill.isEmpty()) {
+                this.cutInput.setItem(0, refill);
+                this.noteSources(this.cutInput, 0, from);
+            }
+        }
+        this.access.vaultChanged();
+        this.updateCuttingResult();
+        final long now = player.level().getGameTime();
+        if (now != this.lastCutTick) {
+            this.lastCutTick = now;
+            this.cutCount++;
+        }
+    }
+
+    private ItemStack quickCut(final Player player, final Slot slot) {
+        if (!slot.mayPickup(player)) {
+            return ItemStack.EMPTY;
+        }
+        final ItemStack stack = slot.getItem();
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        final ItemStack copy = stack.copy();
+        final boolean toVault = this.cuttingData().shiftToVault();
+        if (toVault) {
+            final VaultStorage storage = this.access.vaultStorage();
+            if (storage.insert(stack, stack.getCount(), true) < stack.getCount()) {
+                return ItemStack.EMPTY;
+            }
+            storage.insert(stack, stack.getCount(), false);
+            stack.setCount(0);
+        } else if (!this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
+            return ItemStack.EMPTY;
+        }
+        copy.onCraftedBy(player.level(), player, copy.getCount());
+        if (!stack.isEmpty()) {
+            player.drop(stack.copy(), false);
+        }
+        slot.set(ItemStack.EMPTY);
+        this.finishCut(player, toVault);
+        return copy;
+    }
+
+    public void fillCutting(final ResourceLocation id, final boolean max) {
+        if (this.access == null || !this.cuttingOn()) {
+            return;
+        }
+        final Optional<RecipeHolder<?>> holder = this.player.level().getRecipeManager().byKey(id);
+        if (holder.isEmpty() || holder.get().value().getIngredients().isEmpty()) {
+            return;
+        }
+        final Ingredient ingredient = holder.get().value().getIngredients().get(0);
+        this.clearUpgradeInventory(this.cutInput);
+        final VaultStorage storage = this.access.vaultStorage();
+        ItemStack variant = ItemStack.EMPTY;
+        for (final ItemStack stack : this.player.getInventory().items) {
+            if (!stack.isEmpty() && ingredient.test(stack)) {
+                variant = stack.copyWithCount(1);
+                break;
+            }
+        }
+        if (variant.isEmpty()) {
+            variant = VaultSources.find(storage, ingredient);
+        }
+        if (variant.isEmpty()) {
+            return;
+        }
+        final int wanted = max ? variant.getMaxStackSize() : 1;
+        int got = this.takeFromInventory(variant, wanted);
+        final List<VaultSources.Taken> from = new ArrayList<>();
+        if (got < wanted) {
+            got += VaultSources.take(storage, variant, wanted - got, from).getCount();
+        }
+        if (got > 0) {
+            this.cutInput.setItem(0, variant.copyWithCount(got));
+            this.noteSources(this.cutInput, 0, from);
+        }
+        this.setCuttingData(this.cuttingData().withRecipe(id));
+        this.access.vaultChanged();
+        this.updateCuttingResult();
+    }
+
+    public int cuts() {
+        return this.cuts.get();
+    }
+
+    private class CutInputSlot extends Slot {
+        CutInputSlot() {
+            super(PortAVaultMenu.this.cutInput, 0, CUTTING_INPUT_X, CUTTING_INPUT_Y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.cuttingUsable();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return PortAVaultMenu.this.cuttingUsable() && VaultStorage.canStore(stack);
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.cuttingUsable();
+        }
+    }
+
+    private class CutResultSlot extends Slot {
+        CutResultSlot() {
+            super(PortAVaultMenu.this.cutResult, 0, CUTTING_RESULT_X, CUTTING_RESULT_Y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.cuttingUsable();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.cuttingUsable() && this.hasItem();
+        }
+
+        @Override
+        public void onTake(final Player player, final ItemStack stack) {
+            stack.onCraftedBy(player.level(), player, stack.getCount());
+            PortAVaultMenu.this.finishCut(player, false);
+            super.onTake(player, stack);
+        }
+    }
+    //#endregion
+
     public static void writeOpening(final RegistryFriendlyByteBuf buffer, final VaultAccess access, final Player player) {
         VaultContents.STREAM_CODEC.encode(buffer, access.vaultStorage().toContents());
         buffer.writeVarInt(access.vaultStorage().capacity());
@@ -829,7 +1123,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (index == CRAFTING_RESULT_SLOT) {
             return this.quickCraft(player, slot);
         }
-        if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable()) {
+        if (index == CUTTING_RESULT_SLOT) {
+            return this.quickCut(player, slot);
+        }
+        if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable() || index == CUTTING_INPUT_SLOT && !this.cuttingUsable()) {
             return ItemStack.EMPTY;
         }
         if (index >= PLAYER_SLOTS) {
@@ -859,6 +1156,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.craftGrid instanceof final VaultCraftingGrid grid
                 && (!grid.stored().equals(this.resultFor) || this.craftingOn() != this.resultWasOn)) {
             this.updateCraftingResult();
+        }
+        if (this.cutInput instanceof final VaultCuttingInput input && (!input.stored().equals(this.cutResultFor)
+                || !Objects.equals(this.cuttingData().recipe().orElse(null), this.cutRecipeFor) || this.cuttingOn() != this.cutWasOn)) {
+            this.updateCuttingResult();
         }
         super.broadcastChanges();
         if (this.access != null && this.player instanceof final ServerPlayer serverPlayer) {

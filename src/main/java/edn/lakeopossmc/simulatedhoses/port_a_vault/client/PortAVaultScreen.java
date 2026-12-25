@@ -13,7 +13,23 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultMenu;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCutting;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingData;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingUpgradeItem;
+import com.simibubi.create.content.processing.recipe.ProcessingOutput;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllSoundEvents;
+import com.simibubi.create.AllPartialModels;
+import com.simibubi.create.content.kinetics.saw.SawBlock;
+import com.simibubi.create.foundation.gui.CustomLightingSettings;
+import net.createmod.catnip.animation.AnimationTickHolder;
+import net.createmod.catnip.gui.ILightingSettings;
+import net.createmod.catnip.gui.element.GuiGameElement;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
 import com.mojang.blaze3d.platform.Window;
 import net.createmod.catnip.gui.widget.AbstractSimiWidget;
@@ -57,6 +73,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int FOOTER_Y = PortAVaultMenu.HEADER_HEIGHT + PortAVaultMenu.VISIBLE_ROWS * PortAVaultMenu.ROW_HEIGHT;
     private static final int PANEL_X = 3;
     private static final int PANEL_WIDTH = 220;
+    private static final int VAULT_RIGHT_EDGE = 215;
     private static final int PANEL_HEIGHT = 157;
     private static final int BAR_X = 48;
     private static final int BAR_Y = 11;
@@ -169,21 +186,63 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Line> cachedLines = List.of();
 
     private enum SideTab {
-        SETTINGS, CATEGORIES, CRAFTING
+        SETTINGS, CATEGORIES, CRAFTING, CUTTING
     }
 
     private static final SideTab[] LEFT_TABS = {SideTab.SETTINGS, SideTab.CATEGORIES};
     private final LerpedFloat craftingSlide = LerpedFloat.linear().startWithValue(0);
+    private final LerpedFloat cuttingSlide = LerpedFloat.linear().startWithValue(0);
+    private int seenCuts = -1;
+    private static final ResourceLocation CUTTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_cutting.png");
+    private static final int CUT_RECIPES_X = 33;
+    private static final int CUT_RECIPES_Y = 20;
+    private static final int CUT_COLS = 4;
+    private static final int CUT_ROWS = 3;
+    private static final int CUT_BUTTON_WIDTH = 16;
+    private static final int CUT_BUTTON_HEIGHT = 18;
+    private static final int CUT_BUTTON_V = 212;
+    private static final int CUT_BUTTON_HOVER_U = 16;
+    private static final int CUT_BUTTON_PRESSED_U = 32;
+    private static final int CUT_BUTTON_CHOSEN_U = 48;
+    private static final int CUT_SCROLL_X = 97;
+    private static final int CUT_SCROLL_Y = 15;
+    private static final int CUT_SCROLL_HEIGHT = 64;
+    private static final int CUT_KNOB_WIDTH = 5;
+    private static final int CUT_KNOB_HEIGHT = 20;
+    private static final int CUT_KNOB_U = 66;
+    private static final int CUT_KNOB_V = 211;
+    private static final int CUT_CLIP_TOP = CUT_SCROLL_Y + 2;
+    private static final int CUT_CLIP_BOTTOM = CUT_SCROLL_Y + CUT_SCROLL_HEIGHT - 2;
+    private final LerpedFloat cutScroll = LerpedFloat.linear().startWithValue(0);
+    private int pressedCut = -1;
+    private boolean draggingCutScroll;
+    private ItemStack optionsFor = ItemStack.EMPTY;
+    private List<VaultCutting.Option> cutOptions = List.of();
     private static final float SLIDE_SNAP = 0.01F;
     private static final float JEI_RELEASE = 0.08F;
     private static final ResourceLocation CRAFTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_crafting.png");
     private static final int CRAFTING_HEIGHT = 109;
+    private static final int CUTTING_TEXTURE_WIDTH = 139;
+    private static final int CUT_BOX_BOTTOM_X = 102;
+    private static final int CUT_BOX_BOTTOM_WIDTH = 29;
+    private static final int CUT_BOX_BOTTOM_HEIGHT = 8;
+    private static final int CUTTING_HEIGHT = CRAFTING_HEIGHT + CUT_BOX_BOTTOM_HEIGHT;
+    private static final int MODEL_SCALE = 12;
+    private static final float BOX_MODEL_X = 116.5F - 0.2706F * MODEL_SCALE;
+    private static final float BOX_MODEL_Y = 95.5F + 0.6564F * MODEL_SCALE;
+    private static final ILightingSettings SAW_LIGHTING = CustomLightingSettings.builder()
+            .firstLightRotation(12.5f, -45.0f)
+            .secondLightRotation(-20.0f, -50.0f)
+            .build();
+    private static final int[] CUTTING_BUTTON_X = {35, 53, 71};
     private static final int CRAFTING_BUTTON_Y = 85;
     private static final int CRAFTING_SETTINGS_X = 8;
     private static final int CRAFTING_SETTINGS_TOGGLE = -10;
     private static final int[] CRAFTING_BUTTON_X = {69, 87, 105};
     private static final int[] CRAFTING_BUTTONS = {PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CRAFTING_TARGET_BUTTON,
             PortAVaultMenu.CRAFTING_REFILL_BUTTON};
+    private static final int[] CUTTING_BUTTONS = {PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON,
+            PortAVaultMenu.CUTTING_REFILL_BUTTON};
     private static final int CRAFTING_BUTTON_SIZE = 18;
     private static final int TRASH_V = 112;
     private static final int GREY_BUTTON_V = 134;
@@ -234,6 +293,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.scroll.startWithValue(maxScroll);
         }
         this.scroll.tickChaser();
+        this.playCutSound();
+        this.cutScroll.tickChaser();
+        if (Math.abs(this.cutScroll.getValue() - this.cutScroll.getChaseTarget()) < 1 / 16f) {
+            this.cutScroll.setValue(this.cutScroll.getChaseTarget());
+        }
         for (final SideTab tab : SideTab.values()) {
             final LerpedFloat slide = this.slide(tab);
             slide.tickChaser();
@@ -245,7 +309,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.craftingSlide.chase(0, 0.4, Chaser.EXP);
             this.openRightTab = null;
         }
+        if (this.openRightTab == SideTab.CUTTING && !this.menu.cuttingOn()) {
+            this.cuttingSlide.chase(0, 0.4, Chaser.EXP);
+            this.openRightTab = null;
+        }
         this.menu.setCraftingVisible(this.craftingShown());
+        this.menu.setCuttingVisible(this.cuttingShown());
         this.categoryScroll.tickChaser();
         if (this.categoryName != null) {
             this.categoryName.setEditable(this.categoriesShown());
@@ -426,6 +495,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.renderSettings(graphics, partialTicks);
         this.renderCategories(graphics, partialTicks, mouseX, mouseY);
         this.renderCrafting(graphics, partialTicks, mouseX, mouseY);
+        this.renderCutting(graphics, partialTicks, mouseX, mouseY);
         graphics.blit(TEXTURE, x + PANEL_X, y, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
         for (final SideTab tab : LEFT_TABS) {
             graphics.blit(TEXTURE, x + LEFT_TAB_X, y + this.leftTabY(tab), SETTINGS_TAB_U, this.overLeftTab(tab, mouseX, mouseY) ? TAB_HOVER_V : TAB_V,
@@ -664,6 +734,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case SETTINGS -> this.settings;
             case CATEGORIES -> this.categoriesSlide;
             case CRAFTING -> this.craftingSlide;
+            case CUTTING -> this.cuttingSlide;
         };
     }
 
@@ -720,6 +791,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private Rect2i panelArea(final SideTab tab) {
+        if (tab == SideTab.CUTTING) {
+            return new Rect2i(this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CUTTING_PANEL_Y, CUTTING_TEXTURE_WIDTH, CUTTING_HEIGHT);
+        }
         if (tab == SideTab.CRAFTING) {
             return new Rect2i(this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y, PortAVaultMenu.CRAFTING_WIDTH, CRAFTING_HEIGHT);
         }
@@ -933,47 +1007,57 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         return this.openRightTab == SideTab.CRAFTING && this.craftingSlide.getValue() > 0.99F && this.menu.craftingOn();
     }
 
+    private boolean cuttingShown() {
+        return this.openRightTab == SideTab.CUTTING && this.cuttingSlide.getValue() > 0.99F && this.menu.cuttingOn();
+    }
+
     public void openCraftingTab() {
         if (this.openRightTab != SideTab.CRAFTING && this.menu.craftingOn()) {
             this.toggleTab(SideTab.CRAFTING);
         }
     }
 
+    public void openCuttingTab() {
+        if (this.openRightTab != SideTab.CUTTING && this.menu.cuttingOn()) {
+            this.toggleTab(SideTab.CUTTING);
+        }
+    }
+
     @Nullable
     private SideTab footerPanel() {
-        return this.craftingShown() ? SideTab.CRAFTING : null;
+        return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : null;
     }
 
     private int[] footerButtons(final SideTab panel) {
-        return CRAFTING_BUTTONS;
+        return panel == SideTab.CUTTING ? CUTTING_BUTTONS : CRAFTING_BUTTONS;
     }
 
     private static int[] footerButtonX(final SideTab panel) {
-        return CRAFTING_BUTTON_X;
+        return panel == SideTab.CUTTING ? CUTTING_BUTTON_X : CRAFTING_BUTTON_X;
     }
 
     private static boolean isClearButton(final int button) {
-        return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON;
+        return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON || button == PortAVaultMenu.CUTTING_CLEAR_BUTTON;
     }
 
     private boolean shiftsToVault(final SideTab panel) {
-        return this.menu.craftingData().shiftToVault();
+        return panel == SideTab.CUTTING ? this.menu.cuttingData().shiftToVault() : this.menu.craftingData().shiftToVault();
     }
 
     private boolean refills(final SideTab panel) {
-        return this.menu.craftingData().refill();
+        return panel == SideTab.CUTTING ? this.menu.cuttingData().refill() : this.menu.craftingData().refill();
     }
 
     private Icon footerIcon(final SideTab panel, final int button) {
         return switch (button) {
-            case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> this.shiftsToVault(panel) ? TO_VAULT_ICON : TO_INVENTORY_ICON;
+            case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.shiftsToVault(panel) ? TO_VAULT_ICON : TO_INVENTORY_ICON;
             default -> REFILL_ICON;
         };
     }
 
     private boolean footerToggled(final SideTab panel, final int button) {
         return switch (button) {
-            case PortAVaultMenu.CRAFTING_REFILL_BUTTON -> this.refills(panel);
+            case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON -> this.refills(panel);
             default -> false;
         };
     }
@@ -1058,21 +1142,21 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Component> footerTooltip(final int button) {
         final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
         final String key = "simulatedhoses.gui.port_a_vault.";
-        final String own = key + "crafting_";
+        final String own = key + (panel == SideTab.CUTTING ? "cutting_" : "crafting_");
         final List<Component> lines = new ArrayList<>();
         switch (button) {
             case CRAFTING_SETTINGS_TOGGLE -> {
                 lines.add(Component.translatable(key + (craftingSettingsOpen ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
                 lines.add(clickHint("click_to_toggle"));
             }
-            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON -> {
+            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON -> {
                 lines.add(Component.translatable(own + "clear").withStyle(HEADER_STYLE));
                 final String tip = this.clearArmed ? key + "crafting_clear_confirm" : own + "clear_tip";
                 for (final String line : Component.translatable(tip).getString().split("\\n")) {
                     lines.add(Component.literal(line).withStyle(this.clearArmed ? ChatFormatting.RED : ChatFormatting.GRAY));
                 }
             }
-            case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> {
+            case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> {
                 lines.add(Component.translatable(key + "crafting_target", this.shiftsToVault(panel)
                         ? Component.translatable(key + "target_vault").withStyle(ChatFormatting.GOLD)
                         : Component.translatable(key + "target_inventory").withStyle(ChatFormatting.GRAY)).withStyle(HEADER_STYLE));
@@ -1094,7 +1178,18 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (upgrade.getItem() instanceof VaultCraftingUpgradeItem) {
             return Component.translatable(key + "crafting");
         }
+        if (upgrade.getItem() instanceof VaultCuttingUpgradeItem) {
+            return Component.translatable(key + "cutting");
+        }
         return upgrade.getHoverName();
+    }
+
+    private void playCutSound() {
+        final int cuts = this.menu.cuts();
+        if (this.seenCuts >= 0 && cuts != this.seenCuts) {
+            this.playUiSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1, 1);
+        }
+        this.seenCuts = cuts;
     }
 
     //#region // --- RECIPE VIEWER CLICK AREAS --- //
@@ -1112,6 +1207,160 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return List.of(new RecipeClick(x + 68, y + 40, 22, 15, RecipeArea.CRAFTING));
         }
         return List.of();
+    }
+    //#endregion
+
+    //#region // --- CUTTING PANEL --- //
+    private List<VaultCutting.Option> cuttingOptions() {
+        final ItemStack input = this.menu.cuttingInput();
+        if (!ItemStack.isSameItemSameComponents(input, this.optionsFor)) {
+            this.optionsFor = input.copyWithCount(1);
+            this.cutOptions = this.minecraft.level == null ? List.of() : VaultCutting.options(this.minecraft.level, input);
+            this.cutScroll.startWithValue(0);
+        }
+        return this.cutOptions;
+    }
+
+    private int maxCutScroll() {
+        return Math.max(0, (this.cuttingOptions().size() + CUT_COLS - 1) / CUT_COLS - CUT_ROWS);
+    }
+
+    private int chosenCut() {
+        final VaultCuttingData data = this.menu.cuttingData();
+        final List<VaultCutting.Option> options = this.cuttingOptions();
+        for (int i = 0; data.recipe().isPresent() && i < options.size(); i++) {
+            if (options.get(i).id().equals(data.recipe().get())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void renderCutting(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.cuttingSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.cuttingSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y;
+        graphics.blit(CUTTING_TEXTURE, left, top, 0, 0, CUTTING_TEXTURE_WIDTH, CRAFTING_HEIGHT, 256, 256);
+        graphics.blit(CUTTING_TEXTURE, left + CUT_BOX_BOTTOM_X, top + CRAFTING_HEIGHT, CUT_BOX_BOTTOM_X, CRAFTING_HEIGHT,
+                CUT_BOX_BOTTOM_WIDTH, CUT_BOX_BOTTOM_HEIGHT, 256, 256);
+        this.renderPanelTitle(graphics, "cutting", left, top);
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + CUTTING_TEXTURE_WIDTH, top + CUTTING_HEIGHT);
+        this.renderSaw(graphics, left, top);
+        graphics.disableScissor();
+        final List<VaultCutting.Option> options = this.cuttingOptions();
+        final int maxScroll = this.maxCutScroll();
+        if (this.cutScroll.getChaseTarget() > maxScroll) {
+            this.cutScroll.startWithValue(maxScroll);
+        }
+        final float scrolled = Mth.clamp(this.cutScroll.getValue(partialTicks), 0, maxScroll);
+        if (maxScroll > 0) {
+            final int knobY = top + CUT_SCROLL_Y + Math.round((CUT_SCROLL_HEIGHT - CUT_KNOB_HEIGHT) * scrolled / maxScroll);
+            graphics.blit(CUTTING_TEXTURE, left + CUT_SCROLL_X, knobY, CUT_KNOB_U, CUT_KNOB_V, CUT_KNOB_WIDTH, CUT_KNOB_HEIGHT, 256, 256);
+        }
+        final int chosen = this.chosenCut();
+        final int hovered = this.cutRecipeAt(mouseX, mouseY);
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top + CUT_CLIP_TOP, left + CUT_SCROLL_X, top + CUT_CLIP_BOTTOM);
+        final int firstRow = Math.max(0, Mth.floor(scrolled + (float) (CUT_CLIP_TOP - CUT_RECIPES_Y) / CUT_BUTTON_HEIGHT));
+        for (int i = 0; i < CUT_COLS * (CUT_ROWS + 2); i++) {
+            final int row = firstRow + i / CUT_COLS;
+            final int index = row * CUT_COLS + i % CUT_COLS;
+            if (index >= options.size()) {
+                break;
+            }
+            final int x = left + CUT_RECIPES_X + (i % CUT_COLS) * CUT_BUTTON_WIDTH;
+            final int y = top + CUT_RECIPES_Y + Math.round((row - scrolled) * CUT_BUTTON_HEIGHT);
+            final int u = index == this.pressedCut && index == hovered ? CUT_BUTTON_PRESSED_U : index == chosen ? CUT_BUTTON_CHOSEN_U
+                    : index == hovered ? CUT_BUTTON_HOVER_U : 0;
+            graphics.blit(CUTTING_TEXTURE, x, y, u, CUT_BUTTON_V, CUT_BUTTON_WIDTH, CUT_BUTTON_HEIGHT, 256, 256);
+            final ItemStack result = options.get(index).result();
+            graphics.renderItem(result, x, y + 1);
+            graphics.renderItemDecorations(this.font, result, x, y + 1);
+        }
+        graphics.disableScissor();
+        this.renderFooter(graphics, SideTab.CUTTING, left, top, mouseX, mouseY);
+    }
+
+    private void renderSaw(final GuiGraphics graphics, final int left, final int top) {
+        final PoseStack pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(left + BOX_MODEL_X, top + BOX_MODEL_Y, 200);
+        pose.mulPose(Axis.XP.rotationDegrees(-15.5f));
+        pose.mulPose(Axis.YP.rotationDegrees(22.5f + 90));
+        final float angle = (AnimationTickHolder.getRenderTime() * 4f) % 360;
+        GuiGameElement.of(AllBlocks.SHAFT.getDefaultState().setValue(BlockStateProperties.AXIS, Direction.Axis.X))
+                .lighting(SAW_LIGHTING)
+                .rotateBlock(-angle, 0, 0)
+                .scale(MODEL_SCALE)
+                .render(graphics);
+        GuiGameElement.of(AllBlocks.MECHANICAL_SAW.getDefaultState().setValue(SawBlock.FACING, Direction.UP))
+                .lighting(SAW_LIGHTING)
+                .rotateBlock(0, 0, 0)
+                .scale(MODEL_SCALE)
+                .render(graphics);
+        GuiGameElement.of(AllPartialModels.SAW_BLADE_VERTICAL_ACTIVE)
+                .lighting(SAW_LIGHTING)
+                .rotateBlock(0, -90, -90)
+                .scale(MODEL_SCALE)
+                .render(graphics);
+        pose.popPose();
+    }
+
+    private int cutRecipeAt(final double mouseX, final double mouseY) {
+        if (!this.cuttingShown()) {
+            return -1;
+        }
+        final int top = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y;
+        final double x = mouseX - (this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT + CUT_RECIPES_X);
+        if (x < 0 || x >= CUT_COLS * CUT_BUTTON_WIDTH || mouseY < top + CUT_CLIP_TOP || mouseY >= top + CUT_CLIP_BOTTOM) {
+            return -1;
+        }
+        final double y = mouseY - (top + CUT_RECIPES_Y) + this.cutScroll.getValue() * CUT_BUTTON_HEIGHT;
+        if (y < 0) {
+            return -1;
+        }
+        final int index = Mth.floor(y / CUT_BUTTON_HEIGHT) * CUT_COLS + (int) x / CUT_BUTTON_WIDTH;
+        return index < this.cuttingOptions().size() ? index : -1;
+    }
+
+    private boolean overCutScroll(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT + CUT_SCROLL_X;
+        final int y = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y + CUT_SCROLL_Y;
+        return this.cuttingShown() && mouseX >= x && mouseX < x + CUT_KNOB_WIDTH && mouseY >= y && mouseY < y + CUT_SCROLL_HEIGHT;
+    }
+
+    private boolean overCutList(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT + CUT_RECIPES_X;
+        final int y = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y + CUT_SCROLL_Y;
+        return this.cuttingShown() && mouseX >= x && mouseX < x + CUT_SCROLL_X - CUT_RECIPES_X + CUT_KNOB_WIDTH
+                && mouseY >= y && mouseY < y + CUT_SCROLL_HEIGHT;
+    }
+
+    private void dragCutScroll(final double mouseY) {
+        final int top = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y + CUT_SCROLL_Y;
+        final int maxScroll = this.maxCutScroll();
+        final double along = (mouseY - top - CUT_KNOB_HEIGHT / 2.0) / (CUT_SCROLL_HEIGHT - CUT_KNOB_HEIGHT);
+        this.cutScroll.chase(Mth.clamp(along * maxScroll, 0, maxScroll), 0.8, Chaser.EXP);
+        if (this.minecraft.isWindowActive()) {
+            final Window window = this.minecraft.getWindow();
+            final double scaleX = window.getGuiScaledWidth() / (double) window.getScreenWidth();
+            final double scaleY = window.getGuiScaledHeight() / (double) window.getScreenHeight();
+            final int barX = this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT + CUT_SCROLL_X + CUT_KNOB_WIDTH / 2;
+            final double clampedY = Mth.clamp(mouseY, top + CUT_KNOB_HEIGHT / 2.0, top + CUT_SCROLL_HEIGHT - CUT_KNOB_HEIGHT / 2.0);
+            GLFW.glfwSetCursorPos(window.getWindow(), barX / scaleX, clampedY / scaleY);
+        }
+    }
+
+    private List<Component> cutTooltip(final VaultCutting.Option option) {
+        final List<Component> lines = new ArrayList<>(getTooltipFromItem(this.minecraft, option.result()));
+        for (final ProcessingOutput extra : option.extras()) {
+            final ItemStack stack = extra.getStack();
+            lines.add((extra.getChance() < 1.0F
+                    ? Component.translatable("simulatedhoses.gui.port_a_vault.cutting_extra_chance", stack.getCount(), stack.getHoverName(), Math.round(extra.getChance() * 100))
+                    : Component.translatable("simulatedhoses.gui.port_a_vault.cutting_extra", stack.getCount(), stack.getHoverName())).withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
     }
     //#endregion
 
@@ -1289,6 +1538,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
             return;
         }
+        final int cut = this.cutRecipeAt(mouseX, mouseY);
+        if (cut >= 0) {
+            graphics.renderComponentTooltip(this.font, this.cutTooltip(this.cuttingOptions().get(cut)), mouseX, mouseY);
+            return;
+        }
         final int footerButton = this.footerButtonAt(mouseX, mouseY);
         if (footerButton != Integer.MIN_VALUE) {
             final List<Component> lines = this.footerTooltip(footerButton);
@@ -1390,14 +1644,33 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.toggleTab(SideTab.CRAFTING);
             return true;
         }
+        if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultCuttingUpgradeItem) {
+            this.toggleTab(SideTab.CUTTING);
+            return true;
+        }
+        final int cut = button == 0 ? this.cutRecipeAt(mouseX, mouseY) : -1;
+        if (cut >= 0 && this.minecraft.gameMode != null) {
+            this.pressedCut = cut;
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_STONECUTTER_SELECT_RECIPE, 1.0F));
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.CUTTING_RECIPE_BUTTON + cut);
+            return true;
+        }
+        if (button == 0 && this.overCutScroll(mouseX, mouseY) && this.maxCutScroll() > 0) {
+            this.draggingCutScroll = true;
+            if (this.minecraft.isWindowActive()) {
+                GLFW.glfwSetInputMode(this.minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
+            }
+            this.dragCutScroll(mouseY);
+            return true;
+        }
         final int craftingButton = button == 0 ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
         if (craftingButton != Integer.MIN_VALUE) {
             this.pressedCraftingButton = craftingButton;
             final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
             switch (craftingButton) {
                 case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!craftingSettingsOpen);
-                case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
-                case PortAVaultMenu.CRAFTING_REFILL_BUTTON ->
+                case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
+                case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON ->
                         this.playToggleSound(!this.footerToggled(panel, craftingButton));
                 default -> this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
             }
@@ -1510,6 +1783,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY) {
+        if (this.overCutList(mouseX, mouseY)) {
+            final int direction = (int) (Math.ceil(Math.abs(scrollY)) * -Math.signum(scrollY));
+            this.cutScroll.chase(Mth.clamp(Math.round(this.cutScroll.getChaseTarget() + direction), 0, this.maxCutScroll()), 0.5, Chaser.EXP);
+            return true;
+        }
         if (this.categoryRowAt(mouseX, mouseY) != null || this.categoriesShown() && !this.menu.isEditingCategory()
                 && this.panelArea(SideTab.CATEGORIES).contains((int) mouseX, (int) mouseY)) {
             final int target = Mth.clamp(Math.round(this.categoryScroll.getChaseTarget() - (float) Math.signum(scrollY)), 0, this.maxCategoryScroll());
@@ -1559,6 +1837,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseDragged(final double mouseX, final double mouseY, final int button, final double dragX, final double dragY) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingCutScroll) {
+            this.dragCutScroll(mouseY);
+            return true;
+        }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !this.draggingBar) {
             return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
@@ -1585,6 +1867,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button) {
         this.pressedCraftingButton = Integer.MIN_VALUE;
+        this.pressedCut = -1;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingCutScroll) {
+            this.draggingCutScroll = false;
+            if (this.minecraft.isWindowActive()) {
+                GLFW.glfwSetInputMode(this.minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+            }
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingBar) {
             this.draggingBar = false;
             if (this.minecraft.isWindowActive()) {
