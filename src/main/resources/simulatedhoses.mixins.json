@@ -11,7 +11,8 @@
 		"MixinFlowingFluidDye",
 		"WolfCollarAccessor",
 		"CatCollarAccessor",
-		"MixinAnvilMenu"
+		"MixinAnvilMenu",
+		"MixinLogisticsManager"
 	],
 	"client": [
 		"MixinValueSettingsClient",

@@ -1,6 +1,8 @@
 package edn.lakeopossmc.simulatedhoses.port_a_vault;
 
 import com.simibubi.create.AllSoundEvents;
+import net.createmod.catnip.animation.LerpedFloat;
+import net.createmod.catnip.animation.LerpedFloat.Chaser;
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
@@ -48,6 +50,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 
 import java.util.List;
 import java.util.UUID;
@@ -74,6 +77,19 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
     private ScrollOptionBehaviour<VaultLockSetting> lockWidget;
     private SpeedWidget speedWidget;
     private int hatchTicks;
+    private final LerpedFloat spitProgress = LerpedFloat.linear();
+    private ItemStack spitPackage = ItemStack.EMPTY;
+    private boolean spitting;
+    @Nullable
+    private VaultLogistics.ChainSpot spitSpot;
+    @Nullable
+    private Vec3 spitTarget;
+    private boolean catching;
+    private boolean sendSpit;
+    private final LerpedFloat frogOpen = LerpedFloat.linear().startWithValue(0).chase(0, 0.35, Chaser.LINEAR);
+    private String frogName = "";
+    private float frogYaw;
+    private float frogPitch;
 
     public PortAVaultBlockEntity(final BlockEntityType<?> type, final BlockPos pos, final BlockState state) {
         super(type, pos, state);
@@ -111,15 +127,43 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
     }
 
     private static class LockWidgetBox extends ValueBoxTransform.Sided {
+        private static final Vector3f FROG_SPOT = new Vector3f(8, 17.7F, 7).div(16);
+        private static final Vector3f FROG_HEAD_PIVOT = new Vector3f(8, 15, 6.5F).div(16);
+
         @Override
         protected Vec3 getSouthLocation() {
             return VecHelper.voxelSpace(8, 8, 15.7);
         }
 
         @Override
+        public Vec3 getLocalOffset(final LevelAccessor level, final BlockPos pos, final BlockState state) {
+            if (!state.getValue(PortAVaultBlock.FROG)) {
+                return super.getLocalOffset(level, pos, state);
+            }
+            final PortAVaultBlockEntity vault = level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity be ? be : null;
+            final Vector3f spot = new Vector3f(FROG_SPOT).sub(FROG_HEAD_PIVOT)
+                    .rotateX((float) Math.toRadians(vault == null ? 0 : -vault.frogPitch)).add(FROG_HEAD_PIVOT)
+                    .sub(0.5F, 0, 0.5F)
+                    .rotateY((float) Math.toRadians(frogTurn(state, vault))).add(0.5F, 0, 0.5F);
+            return new Vec3(spot.x, spot.y, spot.z);
+        }
+
+        @Override
         public void rotate(final LevelAccessor level, final BlockPos pos, final BlockState state, final PoseStack ms) {
+            if (state.getValue(PortAVaultBlock.FROG)) {
+                final PortAVaultBlockEntity vault = level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity be ? be : null;
+                ms.mulPose(com.mojang.math.Axis.YP.rotationDegrees(frogTurn(state, vault)));
+                ms.mulPose(com.mojang.math.Axis.XP.rotationDegrees(vault == null ? 0 : -vault.frogPitch));
+                ms.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+                ms.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+                return;
+            }
             ms.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-state.getValue(PortAVaultBlock.FACING).toYRot()));
             ms.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+        }
+
+        private static float frogTurn(final BlockState state, @Nullable final PortAVaultBlockEntity vault) {
+            return 180 - state.getValue(PortAVaultBlock.FACING).toYRot() + (vault == null ? 0 : vault.frogYaw);
         }
 
         @Override
@@ -239,9 +283,11 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         }
         if (this.level.isClientSide) {
             this.tickParticles();
+            this.tickSpitClient();
             return;
         }
         this.tickOpen();
+        this.tickFrog();
         if (VaultCompacting.compactedSinceSound(this) && this.level instanceof final ServerLevel serverLevel) {
             final Vec3 at = Vec3.atCenterOf(this.worldPosition);
             PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(this.worldPosition), new PortAVaultPackets.PressSound(at.x, at.y, at.z));
@@ -287,6 +333,173 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         if (state.getValue(PortAVaultBlock.OPEN) != open) {
             this.level.setBlock(this.worldPosition, state.setValue(PortAVaultBlock.OPEN, open), Block.UPDATE_CLIENTS);
         }
+    }
+    //#endregion
+
+    //#region // --- LOGISTICS --- //
+    @Nullable
+    public Vec3 frogTargetLocation() {
+        return this.spitting ? this.spitTarget : null;
+    }
+
+    public boolean isSpitting() {
+        return this.spitting;
+    }
+
+    public float spitProgress(final float partialTicks) {
+        return this.spitProgress.getValue(partialTicks);
+    }
+
+    public ItemStack spitPackage() {
+        return this.spitPackage;
+    }
+
+    private void tickFrog() {
+        final BlockState state = this.getBlockState();
+        final boolean frog = VaultLogisticsUpgradeItem.installed(this.upgrades);
+        if (state.getValue(PortAVaultBlock.FROG) != frog) {
+            this.level.setBlock(this.worldPosition, state.setValue(PortAVaultBlock.FROG, frog), Block.UPDATE_CLIENTS);
+        }
+        final Vec3 at = Vec3.atCenterOf(this.worldPosition).add(0, 0.75, 0);
+        if (this.spitting) {
+            this.spitProgress.tickChaser();
+            if (!this.catching && this.spitProgress.getValue() >= 0.5F && !this.spitPackage.isEmpty()) {
+                if (this.spitSpot == null || !this.spitSpot.target().export(this.level, this.spitSpot.conveyor(), this.spitPackage, false)) {
+                    VaultLogistics.giveBack(this, this.spitPackage, this.level, at);
+                }
+                this.spitPackage = ItemStack.EMPTY;
+            }
+            if (this.spitProgress.getValue() >= 1.0F) {
+                // * As a frogport's: a caught package is put away once the tongue's back
+                if (this.catching && !this.spitPackage.isEmpty()) {
+                    VaultLogistics.deliver(this, this.spitPackage, this.level, at);
+                }
+                this.spitPackage = ItemStack.EMPTY;
+                this.spitting = false;
+                this.catching = false;
+                this.spitSpot = null;
+                this.spitProgress.startWithValue(0);
+            }
+            return;
+        }
+        final VaultLogisticsData data = VaultLogistics.active(this);
+        if (data == null) {
+            return;
+        }
+        final long now = this.level.getGameTime();
+        final Vec3 base = VaultLogistics.frogBase(this.worldPosition);
+        if (now % VaultLogistics.UNPACK_INTERVAL == 0) {
+            VaultLogistics.unpackStored(this, data, this.level, Vec3.atCenterOf(this.worldPosition));
+        }
+        final boolean receives = data.receive() && !data.ownAddress().isBlank();
+        if (now % VaultLogistics.PORT_INTERVAL == 0) {
+            VaultLogistics.joinNetwork(this, this.level, base, receives ? data.ownAddress() : null);
+            VaultListening.listen(this, this.level, base, this.owner, data.listen());
+        }
+        if (VaultLogistics.queued(this)) {
+            final VaultLogistics.ChainSpot spot = VaultLogistics.nearestChain(this.level, base);
+            if (spot != null && VaultLogistics.tryQueued(this, address -> VaultLogistics.blocker(this.level, spot.conveyor(), spot.target(), address),
+                    box -> this.spit(box, spot))) {
+                return;
+            }
+        }
+        if (receives && now % VaultLogistics.CATCH_INTERVAL == 0) {
+            final VaultLogistics.Caught caught = VaultLogistics.findCatch(this.level, this, data, base);
+            if (caught != null) {
+                this.spitPackage = caught.box();
+                this.spitTarget = caught.at();
+                this.catching = true;
+                this.startSpit();
+                this.sendSpit = true;
+                this.sendData();
+                return;
+            }
+        }
+        if (now % VaultLogistics.AUTO_INTERVAL == 0) {
+            final VaultLogistics.ChainSpot spot = VaultLogistics.nearestChain(this.level, base);
+            if (spot == null) {
+                return;
+            }
+            final ItemStack box = VaultLogistics.nextPackage(this, this.level,
+                    address -> VaultLogistics.blocker(this.level, spot.conveyor(), spot.target(), address) == null);
+            if (!box.isEmpty()) {
+                this.vaultChanged();
+                this.spit(box, spot);
+            }
+        }
+    }
+
+    public void spit(final ItemStack box, final VaultLogistics.ChainSpot spot) {
+        this.spitPackage = box;
+        this.spitSpot = spot;
+        this.spitTarget = spot.position();
+        this.catching = false;
+        this.startSpit();
+        this.sendSpit = true;
+        this.sendData();
+    }
+
+    public boolean isCatching() {
+        return this.catching;
+    }
+
+    private void startSpit() {
+        this.spitting = true;
+        this.spitProgress.startWithValue(0);
+        this.spitProgress.chase(1, VaultLogistics.SPIT_SPEED, Chaser.LINEAR);
+    }
+
+    public void setFrogPose(final float yaw, final float pitch) {
+        this.frogYaw = yaw;
+        this.frogPitch = pitch;
+    }
+
+    public float frogOpen(final float partialTicks) {
+        return this.frogOpen.getValue(partialTicks);
+    }
+
+    private void tickFrogOpen() {
+        final BlockState state = this.getBlockState();
+        final float target = state.getValue(PortAVaultBlock.FROG) && state.getValue(PortAVaultBlock.OPEN) ? 1 : 0;
+        if (target > 0 && this.frogOpen.getChaseTarget() == 0) {
+            VaultLogistics.frogOpenSound(this.level, Vec3.atCenterOf(this.worldPosition));
+        }
+        this.frogOpen.updateChaseTarget(target);
+        final boolean wasOpen = this.frogOpen.getValue() > 0;
+        this.frogOpen.tickChaser();
+        if (wasOpen && this.frogOpen.getValue() == 0) {
+            VaultLogistics.frogCloseSound(this.level, Vec3.atCenterOf(this.worldPosition));
+        }
+    }
+
+    private void tickSpitClient() {
+        this.tickFrogOpen();
+        if (!this.spitting) {
+            return;
+        }
+        final float before = this.spitProgress.getValue();
+        this.spitProgress.tickChaser();
+        final float now = this.spitProgress.getValue();
+        if (now > 0.7F && !this.catching) {
+            this.spitPackage = ItemStack.EMPTY;
+        }
+        final Vec3 target = this.frogTargetLocation();
+        if (!this.catching && before < 0.2F && now >= 0.2F && target != null) {
+            VaultLogistics.landSound(this.level, target);
+        }
+        if (now >= 1.0F) {
+            this.spitting = false;
+            this.catching = false;
+            this.spitPackage = ItemStack.EMPTY;
+            this.spitProgress.startWithValue(0);
+        }
+    }
+
+    @Override
+    protected AABB createRenderBoundingBox() {
+        final AABB box = super.createRenderBoundingBox().expandTowards(0, 1, 0);
+        final Vec3 target = this.frogTargetLocation();
+        return target == null ? box : box.minmax(new AABB(target, target).inflate(1.5));
     }
     //#endregion
 
@@ -505,9 +718,22 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
 
     @Override
     public void setUpgrades(final VaultUpgrades upgrades) {
+        final String name = frogName(this.upgrades);
         this.upgrades = upgrades;
-        // * Upgrades stay server side
         this.setChanged();
+        // * Upgrades stay server side
+        if (this.level != null && !this.level.isClientSide() && !name.equals(frogName(upgrades))) {
+            this.sendData();
+        }
+    }
+
+    private static String frogName(final VaultUpgrades upgrades) {
+        final int slot = VaultLogisticsUpgradeItem.slotIn(upgrades);
+        return slot < 0 ? "" : VaultLogisticsUpgradeItem.data(upgrades.items().get(slot)).ownAddress();
+    }
+
+    public String frogName() {
+        return this.frogName;
     }
 
     public VaultItemHandler itemHandler() {
@@ -537,6 +763,19 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         super.write(tag, registries, clientPacket);
         tag.putInt("Charge", this.charge);
         tag.putBoolean("Discharging", this.discharging);
+        if (clientPacket && !frogName(this.upgrades).isBlank()) {
+            tag.putString("FrogName", frogName(this.upgrades));
+        }
+        if (clientPacket && this.sendSpit) {
+            this.sendSpit = false;
+            tag.put("Spit", this.spitPackage.saveOptional(registries));
+            tag.putBoolean("Catch", this.catching);
+            if (this.spitTarget != null) {
+                tag.putDouble("SpitX", this.spitTarget.x);
+                tag.putDouble("SpitY", this.spitTarget.y);
+                tag.putDouble("SpitZ", this.spitTarget.z);
+            }
+        }
         if (!this.settings.equals(VaultSettings.DEFAULT)) {
             VaultSettings.CODEC.encodeStart(NbtOps.INSTANCE, this.settings).ifSuccess(settings -> tag.put("Settings", settings));
         }
@@ -567,6 +806,21 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         final int previous = this.charge;
         this.charge = Math.clamp(tag.getInt("Charge"), 0, CAPACITY);
         this.discharging = tag.getBoolean("Discharging");
+        if (clientPacket) {
+            this.invalidateRenderBoundingBox();
+            this.frogName = tag.getString("FrogName");
+        }
+        if (clientPacket && tag.contains("Spit") && this.level != null) {
+            this.spitPackage = ItemStack.parseOptional(registries, tag.getCompound("Spit"));
+            this.catching = tag.getBoolean("Catch");
+            this.spitTarget = tag.contains("SpitX") ? new Vec3(tag.getDouble("SpitX"), tag.getDouble("SpitY"), tag.getDouble("SpitZ")) : null;
+            this.startSpit();
+            if (this.catching) {
+                VaultLogistics.frogCatchSound(this.level, Vec3.atCenterOf(this.worldPosition));
+            } else {
+                VaultLogistics.frogSpitSound(this.level, Vec3.atCenterOf(this.worldPosition));
+            }
+        }
         this.settings = tag.contains("Settings")
                 ? VaultSettings.CODEC.parse(NbtOps.INSTANCE, tag.get("Settings")).result().orElse(VaultSettings.DEFAULT)
                 : VaultSettings.DEFAULT;

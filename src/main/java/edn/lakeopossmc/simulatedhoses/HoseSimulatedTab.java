@@ -49,6 +49,7 @@ public final class HoseSimulatedTab {
         addItem(HoseItems.PORT_A_VAULT_COMPACTING_UPGRADE.get());
         addItem(HoseItems.PORT_A_VAULT_PROCESSING_UPGRADE.get());
         addItem(HoseItems.PORT_A_VAULT_SMITHING_UPGRADE.get());
+        addItem(HoseItems.PORT_A_VAULT_LOGISTICS_UPGRADE.get());
         addItem(HoseItems.FLEXIBLE_AUGER.get());
         addItem(HoseItems.PLANT_FOOD_BUCKET.get());
         addDyeBuckets();

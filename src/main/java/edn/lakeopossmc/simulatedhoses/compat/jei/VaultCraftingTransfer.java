@@ -60,6 +60,9 @@ public final class VaultCraftingTransfer implements IRecipeTransferHandler<PortA
     @Nullable
     public IRecipeTransferError transferRecipe(final PortAVaultMenu menu, final RecipeHolder<CraftingRecipe> recipe, final IRecipeSlotsView slots,
                                                final Player player, final boolean maxTransfer, final boolean doTransfer) {
+        if (menu.clientScreen() instanceof final PortAVaultScreen screen && screen.requesting()) {
+            return VaultRequestTransfer.transfer(this.helper, screen, recipe, slots, maxTransfer, doTransfer);
+        }
         if (!menu.craftingOn()) {
             return this.helper.createUserErrorWithTooltip(Component.translatable("simulatedhoses.gui.port_a_vault.crafting_needed"));
         }

@@ -8,6 +8,13 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultBlock;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultDye;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
+import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
+import net.createmod.catnip.animation.AnimationTickHolder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import net.createmod.catnip.render.CachedBuffers;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -124,7 +131,8 @@ public class PortAVaultLayer<T extends LivingEntity, M extends EntityModel<T>> e
                 light, OverlayTexture.NO_OVERLAY);
 
         final BlockState state = HoseBlocks.PORT_A_VAULT.get().defaultBlockState().setValue(PortAVaultBlock.FACING, Direction.NORTH)
-                .setValue(PortAVaultBlock.COLOR, color).setValue(PortAVaultBlock.OPEN, WornVaults.isOpen(entity.getId()));
+                .setValue(PortAVaultBlock.COLOR, color).setValue(PortAVaultBlock.OPEN, WornVaults.isOpen(entity.getId()))
+                .setValue(PortAVaultBlock.FROG, VaultLogisticsUpgradeItem.installed(worn.getOrDefault(HoseDataComponents.VAULT_UPGRADES.get(), VaultUpgrades.EMPTY)));
         ms.pushPose();
         model.body.translateAndRotate(ms);
         ms.translate(0.5F, BLOCK_DROP, 0.0F);
@@ -137,7 +145,32 @@ public class PortAVaultLayer<T extends LivingEntity, M extends EntityModel<T>> e
                 .disableDiffuse()
                 .light(light)
                 .renderInto(ms, ItemRenderer.getFoilBuffer(buffer, Sheets.cutoutBlockSheet(), false, glint));
+        if (state.getValue(PortAVaultBlock.FROG)) {
+            renderFrog(ms, buffer, light, entity, state, glint);
+        }
         ms.popPose();
     }
 
+    private static void renderFrog(final PoseStack ms, final MultiBufferSource buffer, final int light, final LivingEntity entity,
+                                   final BlockState state, final boolean glint) {
+        final VaultFrogClient.Spit spit = VaultFrogClient.spitting(entity.getId());
+        Vec3 target = null;
+        float progress = -1;
+        float face = 0;
+        boolean catching = false;
+        ItemStack box = ItemStack.EMPTY;
+        if (spit != null) {
+            final Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            target = VaultFrogRendering.wornLocal(ms, spit.target(), camera);
+            progress = spit.progress(entity.level().getGameTime(), AnimationTickHolder.getPartialTicks());
+            box = spit.box(progress);
+            catching = spit.catching();
+            face = Mth.clamp(Math.min(progress, 1 - progress) * 5, 0, 1);
+        }
+        VaultFrogRendering.render(ms, buffer, () -> ItemRenderer.getFoilBuffer(buffer, Sheets.cutoutBlockSheet(), false, glint), state, light,
+                OverlayTexture.NO_OVERLAY, target, progress, box,
+                VaultFrogClient.open(entity.getId(), AnimationTickHolder.getPartialTicks()), face, catching, true);
+        VaultFrogClient.noteHead(entity.getId(), VaultFrogRendering.headTop(ms, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()),
+                entity.level().getGameTime());
+    }
 }

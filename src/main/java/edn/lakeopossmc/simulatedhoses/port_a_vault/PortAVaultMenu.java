@@ -1,12 +1,15 @@
 package edn.lakeopossmc.simulatedhoses.port_a_vault;
 
 import com.simibubi.create.AllSoundEvents;
+import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
 import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.HoseMenuTypes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -196,6 +199,35 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private ItemStack nameFor = ItemStack.EMPTY;
     private int anvilCost;
     private final DataSlot anvilCostSlot;
+    public static final int FROG_NO_TARGET = 0;
+    public static final int FROG_TARGETED = 1;
+    public static final int FROG_WORN = 2;
+    private final DataSlot frogTargetSlot;
+    public static final int LOGISTICS_SLOT_X = CRAFTING_PANEL_LEFT + 13;
+    public static final int LOGISTICS_SLOT_Y = CRAFTING_PANEL_Y + 22;
+    public static final int LOGISTICS_SLOT_PITCH = 15;
+    public static final int LOGISTICS_COLUMNS = 3;
+    public static final int LOGISTICS_PACK_SLOT = SMITHING_RESULT_SLOT + 1;
+    public static final int LOGISTICS_SEND_BUTTON = 96;
+    public static final int LOGISTICS_CLEAR_BUTTON = 97;
+    public static final int LOGISTICS_RECEIVE_BUTTON = 89;
+    public static final int LOGISTICS_AUTO_UNPACK_BUTTON = 62;
+    public static final int LOGISTICS_RECEIVE_WORN_BUTTON = 63;
+    public static final int LOGISTICS_WORN_AUTOMATION_BUTTON = 61;
+    public static final int LOGISTICS_REQUEST_SHOW_BUTTON = 58;
+    public static final int LOGISTICS_REQUEST_HIDE_BUTTON = 57;
+    private static final int REQUEST_INTERVAL = 20;
+    public static final int LOGISTICS_AUTO_SEND_BUTTON = 98;
+    public static final int LOGISTICS_AUTO_PACK_BUTTON = 99;
+    public static final int LOGISTICS_AUTO_PACK_BACK_BUTTON = 94;
+    public static final int LOGISTICS_FILTER_OFFSET = 6000;
+    public static final int LOGISTICS_FILTER_CLEAR_BUTTON = LOGISTICS_FILTER_OFFSET + COMPACTING_CLEAR_BUTTON;
+    private final Container packingSlots;
+    private boolean logisticsVisible;
+    private boolean requestVisible;
+    private int requestTicks;
+    private byte requestStatus = VaultRequests.LOADING;
+    private List<BigItemStack> requestStock = List.of();
     @Nullable
     private ItemContainerContents smithingFor;
     private boolean smithingWasOn;
@@ -204,7 +236,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
 
     // * The upgrades that keep a list of filters
     public enum FilterTarget {
-        COMPACTING(0), PROCESSING(PROCESSING_FILTER_OFFSET), FEEDING(FEEDING_FILTER_OFFSET);
+        COMPACTING(0), PROCESSING(PROCESSING_FILTER_OFFSET), FEEDING(FEEDING_FILTER_OFFSET), LOGISTICS(LOGISTICS_FILTER_OFFSET);
 
         private final int offset;
 
@@ -335,6 +367,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.addSlot(new SmithingInputSlot(VaultSmithingData.BASE, SMITHING_BASE_X, SMITHING_INPUT_Y, false));
         this.addSlot(new SmithingInputSlot(VaultSmithingData.ADDITION, SMITHING_ADDITION_X, SMITHING_INPUT_Y, false));
         this.addSlot(new SmithingResultSlot(this.smithResult, SMITHING_RESULT_X, SMITHING_RESULT_Y, false));
+        this.packingSlots = access != null ? new VaultLogisticsSlots(access) : new SimpleContainer(VaultLogisticsData.SLOTS);
+        for (int i = 0; i < VaultLogisticsData.SLOTS; i++) {
+            this.addSlot(new PackingSlot(i, LOGISTICS_SLOT_X + i % LOGISTICS_COLUMNS * LOGISTICS_SLOT_PITCH, LOGISTICS_SLOT_Y + i / LOGISTICS_COLUMNS * LOGISTICS_SLOT_PITCH));
+        }
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -426,6 +462,22 @@ public class PortAVaultMenu extends AbstractContainerMenu {
                 this.value = value;
             }
         });
+        this.frogTargetSlot = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                if (access == null) {
+                    return this.value;
+                }
+                return access instanceof PortAVaultBlockEntity ? FROG_TARGETED : FROG_WORN;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
     }
 
     //#region // --- UPGRADES --- //
@@ -447,6 +499,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         final ItemStack stack = PortAVaultItem.withColor(new ItemStack(HoseItems.PORT_A_VAULT.get()), colors[Math.min(bits & 0xFF, colors.length - 1)]);
         if ((bits & GLINT_BIT) != 0) {
             stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        final int logistics = this.logisticsUpgradeSlot();
+        if (logistics >= 0) {
+            stack.set(HoseDataComponents.VAULT_UPGRADES.get(), new VaultUpgrades(List.of(this.upgrade(logistics)), 0));
         }
         return stack;
     }
@@ -483,6 +539,15 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.access != null && (id >= PROCESSING_AUTO_BUTTON && id <= PROCESSING_FEED_BUTTON || isFilterButton(id - PROCESSING_FILTER_OFFSET)
                 || isFilterButton(id - FEEDING_FILTER_OFFSET))) {
             return this.processingButton(id);
+        }
+        if (this.access != null && id == LOGISTICS_SEND_BUTTON) {
+            return this.sendPackage();
+        }
+        if (this.access != null && (id >= LOGISTICS_CLEAR_BUTTON && id <= LOGISTICS_AUTO_PACK_BUTTON || id == LOGISTICS_AUTO_PACK_BACK_BUTTON
+                || id == LOGISTICS_RECEIVE_BUTTON || id == LOGISTICS_AUTO_UNPACK_BUTTON || id == LOGISTICS_RECEIVE_WORN_BUTTON
+                || id == LOGISTICS_WORN_AUTOMATION_BUTTON || id == LOGISTICS_REQUEST_SHOW_BUTTON || id == LOGISTICS_REQUEST_HIDE_BUTTON
+                || isFilterButton(id - LOGISTICS_FILTER_OFFSET))) {
+            return this.logisticsButton(id);
         }
         if (this.access != null && id == SMITHING_CLEAR_BUTTON) {
             if (!this.smithingOn()) {
@@ -1083,6 +1148,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             case COMPACTING -> this.compactingData().filters();
             case PROCESSING -> this.processingData().filters();
             case FEEDING -> this.processingData().feedFilters();
+            case LOGISTICS -> this.logisticsData().filters();
         };
         return filters.nonEmptyStream().map(ItemStack::copy).toList();
     }
@@ -1093,6 +1159,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             case COMPACTING -> this.setCompactingData(this.compactingData().withFilters(contents));
             case PROCESSING -> this.setProcessingData(this.processingData().withFilters(contents));
             case FEEDING -> this.setProcessingData(this.processingData().withFeedFilters(contents));
+            case LOGISTICS -> this.setLogisticsData(this.logisticsData().withFilters(contents));
         }
     }
 
@@ -1330,6 +1397,140 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     }
     //#endregion
 
+    //#region // --- LOGISTICS UPGRADE --- //
+    public boolean logisticsOn() {
+        if (this.access == null) {
+            final int slot = this.logisticsUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        return VaultLogisticsUpgradeItem.active(this.access.upgrades());
+    }
+
+    public int logisticsUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultLogisticsUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public String logisticsAddress() {
+        return this.logisticsData().address();
+    }
+
+    public VaultLogisticsData logisticsData() {
+        final int slot = this.logisticsUpgradeSlot();
+        return slot < 0 ? VaultLogisticsData.DEFAULT : VaultLogisticsUpgradeItem.data(this.upgrade(slot));
+    }
+
+    private void setLogisticsData(final VaultLogisticsData data) {
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultLogisticsUpgradeItem.slotIn(upgrades);
+        if (slot >= 0) {
+            this.access.setUpgrades(upgrades.with(slot, VaultLogisticsUpgradeItem.withData(upgrades.items().get(slot), data)));
+            this.access.vaultChanged();
+        }
+    }
+
+    private boolean logisticsButton(final int id) {
+        if (!this.logisticsOn() || isAutomationButton(id) && this.wornAutomationBlocked()) {
+            return false;
+        }
+        switch (id) {
+            case LOGISTICS_REQUEST_SHOW_BUTTON -> {
+                this.requestVisible = true;
+                this.requestTicks = this.access instanceof PortAVaultBlockEntity ? 0 : REQUEST_INTERVAL;
+                if (this.player instanceof final ServerPlayer serverPlayer) {
+                    this.holdWornRequests(serverPlayer);
+                }
+            }
+            case LOGISTICS_REQUEST_HIDE_BUTTON -> this.requestVisible = false;
+            case LOGISTICS_WORN_AUTOMATION_BUTTON -> this.setLogisticsData(this.logisticsData().toggledWornAutomation());
+            case LOGISTICS_CLEAR_BUTTON -> this.clearUpgradeInventory(this.packingSlots);
+            case LOGISTICS_RECEIVE_BUTTON -> this.setLogisticsData(this.logisticsData().toggledReceive());
+            case LOGISTICS_AUTO_UNPACK_BUTTON -> this.setLogisticsData(this.logisticsData().toggledAutoUnpack());
+            case LOGISTICS_RECEIVE_WORN_BUTTON -> this.setLogisticsData(this.logisticsData().toggledReceiveWorn());
+            case LOGISTICS_AUTO_SEND_BUTTON -> this.setLogisticsData(this.logisticsData().toggledAutoSend());
+            case LOGISTICS_AUTO_PACK_BUTTON -> this.setLogisticsData(this.logisticsData().cycledListen(false));
+            case LOGISTICS_AUTO_PACK_BACK_BUTTON -> this.setLogisticsData(this.logisticsData().cycledListen(true));
+            default -> {
+                return this.filterButton(FilterTarget.LOGISTICS, id - LOGISTICS_FILTER_OFFSET);
+            }
+        }
+        return true;
+    }
+
+    public int frogTarget() {
+        return this.frogTargetSlot.get();
+    }
+
+    public static boolean isAutomationButton(final int id) {
+        return id == LOGISTICS_RECEIVE_BUTTON || id == LOGISTICS_AUTO_SEND_BUTTON || id == LOGISTICS_AUTO_PACK_BUTTON || id == LOGISTICS_AUTO_PACK_BACK_BUTTON
+                || id == LOGISTICS_RECEIVE_WORN_BUTTON;
+    }
+
+    public boolean wornAutomationBlocked() {
+        return this.frogTarget() == FROG_WORN && !this.logisticsData().wornAutomation();
+    }
+
+    @Nullable
+    private Object clientScreen;
+
+    public void setClientScreen(final Object screen) {
+        this.clientScreen = screen;
+    }
+
+    @Nullable
+    public Object clientScreen() {
+        return this.clientScreen;
+    }
+
+    // * On the client, only while the panel is showing
+    private boolean logisticsUsable() {
+        return this.access == null ? this.logisticsVisible && this.logisticsOn() : this.logisticsOn();
+    }
+
+    public void setLogisticsVisible(final boolean visible) {
+        this.logisticsVisible = visible;
+    }
+
+    // * Packs whatever is in the packing slots and hands it to the frog
+    private boolean sendPackage() {
+        if (!this.logisticsOn() || !(this.player instanceof final ServerPlayer serverPlayer)) {
+            return false;
+        }
+        if (this.packingSlots.isEmpty()) {
+            return false;
+        }
+        // * Refused with nowhere on the network to go
+        final String problem = VaultLogistics.sendByHand(this.access, serverPlayer.level());
+        if (problem == null || VaultLogistics.WAITING.equals(problem)) {
+            return true;
+        }
+        this.refuse(serverPlayer);
+        return false;
+    }
+
+    private void refuse(final ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new PortAVaultPackets.Refused(this.containerId));
+    }
+
+    public void setFrogAddress(final String address, final boolean own) {
+        if (this.access == null || address.length() > VaultLogisticsData.MAX_ADDRESS) {
+            return;
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultLogisticsUpgradeItem.slotIn(upgrades);
+        if (slot < 0 || !upgrades.isOn(slot)) {
+            return;
+        }
+        final ItemStack upgrade = upgrades.items().get(slot);
+        final VaultLogisticsData data = VaultLogisticsUpgradeItem.data(upgrade);
+        this.access.setUpgrades(upgrades.with(slot, VaultLogisticsUpgradeItem.withData(upgrade, own ? data.withOwnAddress(address) : data.withAddress(address))));
+    }
+    //#endregion
+
     //#region // --- SMITHING UPGRADE --- //
     public boolean smithingOn() {
         if (this.access == null) {
@@ -1479,6 +1680,27 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         slot.set(ItemStack.EMPTY);
         this.finishSmithing(player, copy, slot.anvilPage);
         return copy;
+    }
+
+    private class PackingSlot extends Slot {
+        PackingSlot(final int index, final int x, final int y) {
+            super(PortAVaultMenu.this.packingSlots, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.logisticsUsable();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return PortAVaultMenu.this.logisticsUsable() && VaultLogistics.canPack(stack);
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.logisticsUsable();
+        }
     }
 
     private class SmithingInputSlot extends Slot {
@@ -1848,7 +2070,8 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         }
         if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable() || index == CUTTING_INPUT_SLOT && !this.cuttingUsable()
                 || index >= PROCESSING_INPUT_SLOT && index <= PROCESSING_OUTPUT_SLOT && !this.processingUsable()
-                || index >= ANVIL_LEFT_SLOT && index <= SMITHING_ADDITION_SLOT && !this.smithingOn()) {
+                || index >= ANVIL_LEFT_SLOT && index <= SMITHING_ADDITION_SLOT && !this.smithingOn()
+                || index >= LOGISTICS_PACK_SLOT && index < LOGISTICS_PACK_SLOT + VaultLogisticsData.SLOTS && !this.logisticsOn()) {
             return ItemStack.EMPTY;
         }
         if (index == PROCESSING_OUTPUT_SLOT) {
@@ -1907,7 +2130,58 @@ public class PortAVaultMenu extends AbstractContainerMenu {
                 this.categories = List.copyOf(categories);
                 PacketDistributor.sendToPlayer(serverPlayer, new PortAVaultPackets.Contents(this.containerId, current, capacity, locked, this.categories));
             }
+            if (this.requestVisible && this.logisticsOn() && this.requestTicks-- <= 0) {
+                this.requestTicks = REQUEST_INTERVAL;
+                this.holdWornRequests(serverPlayer);
+                final VaultRequests.Reach reach = VaultRequests.reach(serverPlayer.level(), this.access, serverPlayer);
+                PacketDistributor.sendToPlayer(serverPlayer, new PortAVaultPackets.RequestStock(this.containerId, reach.status(),
+                        VaultRequests.stock(reach.links())));
+            }
         }
+    }
+
+    // --- REQUESTS --- //
+    public void receiveRequestStock(final byte status, final List<BigItemStack> stock) {
+        this.requestStatus = status;
+        this.requestStock = List.copyOf(stock);
+    }
+
+    private void holdWornRequests(final ServerPlayer player) {
+        if (!(this.access instanceof PortAVaultBlockEntity) && this.access.vaultKey() instanceof final ItemStack worn) {
+            final ServerPlayer wearer = VaultLogistics.wearer(player.level(), worn);
+            if (wearer != null) {
+                VaultLogistics.holdWornRequests(wearer);
+            }
+        }
+    }
+
+    public byte requestStatus() {
+        return this.requestStatus;
+    }
+
+    public List<BigItemStack> requestStock() {
+        return this.requestStock;
+    }
+
+    public void requestPackages(final PackageOrderWithCrafts order) {
+        if (this.access == null || !this.logisticsOn() || !(this.player instanceof final ServerPlayer serverPlayer)) {
+            return;
+        }
+        this.holdWornRequests(serverPlayer);
+        final String problem = VaultRequests.order(serverPlayer.level(), this.access, serverPlayer, order);
+        if (problem == null || problem.equals("logistics_request_partial")) {
+            AllSoundEvents.STOCK_TICKER_REQUEST.playOnServer(serverPlayer.level(), this.access instanceof final PortAVaultBlockEntity vault
+                    ? vault.getBlockPos() : serverPlayer.blockPosition());
+            if (this.access instanceof final PortAVaultBlockEntity vault) {
+                VaultLogistics.linkEffect(serverPlayer.level(), VaultLogistics.frogBase(vault.getBlockPos()), null);
+            } else {
+                VaultLogistics.linkEffect(serverPlayer.level(), VaultLogistics.wornBase(serverPlayer), serverPlayer);
+            }
+        }
+        if (problem != null && !problem.equals("logistics_request_partial")) {
+            this.refuse(serverPlayer);
+        }
+        this.requestTicks = 0;
     }
 
     @Nullable

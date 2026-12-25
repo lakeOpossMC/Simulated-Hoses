@@ -1,0 +1,80 @@
+{
+	"render_type": "minecraft:cutout",
+	"textures": {
+		"2": "simulatedhoses:block/port_a_vault/port_a_frog",
+		"particle": "simulatedhoses:block/port_a_vault/port_a_frog"
+	},
+	"elements": [
+		{
+			"name": "vault",
+			"from": [
+				6,
+				14,
+				6.5
+			],
+			"to": [
+				10,
+				15,
+				11.5
+			],
+			"faces": {
+				"north": {
+					"uv": [
+						4.5,
+						12.5,
+						6.5,
+						13
+					],
+					"texture": "#2"
+				},
+				"east": {
+					"uv": [
+						6,
+						12.5,
+						6.5,
+						16
+					],
+					"rotation": 90,
+					"texture": "#2"
+				},
+				"south": {
+					"uv": [
+						6.5,
+						15.5,
+						4.5,
+						16
+					],
+					"texture": "#2"
+				},
+				"west": {
+					"uv": [
+						4.5,
+						16,
+						5,
+						12.5
+					],
+					"rotation": 90,
+					"texture": "#2"
+				},
+				"up": {
+					"uv": [
+						4.5,
+						12.5,
+						6.5,
+						16
+					],
+					"texture": "#2"
+				},
+				"down": {
+					"uv": [
+						4.5,
+						16,
+						6.5,
+						12.5
+					],
+					"texture": "#2"
+				}
+			}
+		}
+	]
+}

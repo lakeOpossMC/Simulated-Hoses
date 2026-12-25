@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingData;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingData;
@@ -141,6 +142,12 @@ public final class HoseDataComponents {
             COMPONENTS.registerComponentType(
                     "vault_smithing",
                     builder -> builder.persistent(VaultSmithingData.CODEC).networkSynchronized(VaultSmithingData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultLogisticsData>> VAULT_LOGISTICS =
+            COMPONENTS.registerComponentType(
+                    "vault_logistics",
+                    builder -> builder.persistent(VaultLogisticsData.CODEC).networkSynchronized(VaultLogisticsData.STREAM_CODEC)
             );
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> VAULT_CATEGORIES =

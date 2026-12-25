@@ -9,10 +9,24 @@ import com.simibubi.create.content.trains.station.NoShadowFontWrapper;
 import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
 import com.simibubi.create.foundation.utility.CreateLang;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
+import edn.lakeopossmc.simulatedhoses.HoseBlocks;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultBlock;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultRequests;
+import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.packager.InventorySummary;
+import com.simibubi.create.content.logistics.stockTicker.CraftableBigItemStack;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultMenu;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
+import net.minecraft.client.Minecraft;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingData;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingGrid;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCutting;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingData;
@@ -23,6 +37,8 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessing;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsData;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.inventory.Slot;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
@@ -36,6 +52,8 @@ import com.simibubi.create.foundation.gui.CustomLightingSettings;
 import net.createmod.catnip.animation.AnimationTickHolder;
 import net.createmod.catnip.gui.ILightingSettings;
 import net.createmod.catnip.gui.element.GuiGameElement;
+import net.createmod.catnip.gui.UIRenderHelper;
+import net.createmod.catnip.theme.Color;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
@@ -61,10 +79,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import net.minecraft.client.gui.screens.inventory.CyclingSlotBackground;
@@ -208,7 +229,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Line> cachedLines = List.of();
 
     private enum SideTab {
-        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING, PROCESSING, SMITHING
+        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING, PROCESSING, SMITHING, LOGISTICS
     }
 
     private static final SideTab[] LEFT_TABS = {SideTab.SETTINGS, SideTab.CATEGORIES};
@@ -217,6 +238,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private final LerpedFloat compactingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat processingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat smithingSlide = LerpedFloat.linear().startWithValue(0);
+    private final LerpedFloat logisticsSlide = LerpedFloat.linear().startWithValue(0);
+    private final LerpedFloat boxFrogHover = LerpedFloat.linear().startWithValue(0);
+    private boolean boxFrogHovered;
     private final LerpedFloat filterScroll = LerpedFloat.linear().startWithValue(0);
     private boolean draggingFilterScroll;
     private float pressStart = -PRESS_CYCLE;
@@ -233,8 +257,19 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private boolean addingFilter;
     private int editingFilter = -1;
     private boolean feedingPage;
+    private boolean logisticsFilterPage;
+    private boolean logisticsRequestPage;
+    private boolean requestShowing;
+    private final List<BigItemStack> requestOrder = new ArrayList<>();
+    private final VaultRequestCrafts requestCrafts = new VaultRequestCrafts(this.requestOrder, VaultRequests.MAX_ORDER);
+    private int requestSuccessTicks;
+    private final LerpedFloat requestScroll = LerpedFloat.linear().startWithValue(0);
     private boolean anvilPage = true;
     private EditBox anvilName;
+    private EditBox frogAddress;
+    private String sentFrogAddress = "";
+    private EditBox ownAddress;
+    private String sentOwnAddress = "";
     private ItemStack anvilNameFor = ItemStack.EMPTY;
     private String sentAnvilName = "";
     private static final ResourceLocation SMITHING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_smithing.png");
@@ -255,6 +290,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int SMITHING_ARROW_WIDTH = 13;
     private static final int SMITHING_ARROW_HEIGHT = 11;
     private static final int TAG_TEXT_COLOR = 0x714A40;
+    private static final int TAG_HINT_COLOR = 0xCDBCA8;
     private static final int ANVIL_NAME_X = 28;
     private static final int ANVIL_NAME_Y = 27;
     private static final int ANVIL_NAME_WIDTH = 83;
@@ -409,6 +445,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int PAGE_U = 127;
     private static final int PAGE_V = 145;
     private static final int PAGE_HOVER_V = 153;
+    private static final int LOGISTICS_PAGE_X = 75;
+    private static final int LOGISTICS_PAGE_Y = 70;
     private static final int FILTER_TAG_X = 6;
     private static final int FILTER_TAG_U = 146;
     private static final int FILTER_TAG_V = 18;
@@ -446,6 +484,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     public PortAVaultScreen(final PortAVaultMenu menu, final Inventory inventory, final Component title) {
         super(menu, inventory, title);
+        menu.setClientScreen(this);
     }
 
     @Override
@@ -471,6 +510,35 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.anvilName.setResponder(this::sendAnvilName);
         this.anvilName.visible = false;
         this.addRenderableWidget(this.anvilName);
+        this.frogAddress = new EditBox(new NoShadowFontWrapper(this.font), this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + FROG_ADDRESS_X,
+                this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + FROG_ADDRESS_Y, FROG_ADDRESS_WIDTH, 10,
+                Component.translatable("simulatedhoses.gui.port_a_vault.logistics_address"));
+        this.frogAddress.setBordered(false);
+        this.frogAddress.setTextColor(TAG_TEXT_COLOR);
+        this.frogAddress.setTextColorUneditable(TAG_TEXT_COLOR);
+        this.frogAddress.setMaxLength(VaultLogisticsData.MAX_ADDRESS);
+        this.frogAddress.setValue(this.sentFrogAddress);
+        this.frogAddress.setResponder(address -> {
+            rescroll(this.frogAddress);
+            this.sendFrogAddress(address);
+        });
+        this.frogAddress.visible = false;
+        this.addRenderableWidget(this.frogAddress);
+        this.ownAddress = new EditBox(new NoShadowFontWrapper(this.font), this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + this.centredX(this.sentOwnAddress),
+                this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + OWN_ADDRESS_Y, OWN_ADDRESS_WIDTH, 10,
+                Component.translatable("simulatedhoses.gui.port_a_vault.logistics_own_address"));
+        this.ownAddress.setBordered(false);
+        this.ownAddress.setTextColor(CATEGORY_TITLE_COLOR);
+        this.ownAddress.setTextColorUneditable(CATEGORY_TITLE_COLOR);
+        this.ownAddress.setMaxLength(VaultLogisticsData.MAX_ADDRESS);
+        this.ownAddress.setValue(this.sentOwnAddress);
+        this.ownAddress.setResponder(address -> {
+            this.ownAddress.setX(this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + this.centredX(address));
+            rescroll(this.ownAddress);
+            this.sendOwnAddress(address);
+        });
+        this.ownAddress.visible = false;
+        this.addRenderableWidget(this.ownAddress);
         if (this.minecraft.level != null) {
             this.armorStand = new ArmorStand(this.minecraft.level, 0.0, 0.0, 0.0);
             this.armorStand.setNoBasePlate(true);
@@ -499,6 +567,18 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.playCutSound();
         this.cutScroll.tickChaser();
         this.filterScroll.tickChaser();
+        this.boxFrogHover.tickChaser();
+        this.requestScroll.tickChaser();
+        this.requestSuccessTicks = this.requestSuccessTicks > 0 && this.requestOrder.isEmpty() ? this.requestSuccessTicks + 1 : 0;
+        if (this.minecraft.level != null) {
+            this.requestCrafts.update(this.minecraft.level);
+        }
+        final boolean requesting = this.logisticsShown() && this.logisticsRequestPage;
+        if (requesting != this.requestShowing && this.minecraft.gameMode != null) {
+            this.requestShowing = requesting;
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId,
+                    requesting ? PortAVaultMenu.LOGISTICS_REQUEST_SHOW_BUTTON : PortAVaultMenu.LOGISTICS_REQUEST_HIDE_BUTTON);
+        }
         if (Math.abs(this.filterScroll.getValue() - this.filterScroll.getChaseTarget()) < 1 / 16f) {
             this.filterScroll.setValue(this.filterScroll.getChaseTarget());
         }
@@ -537,6 +617,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.openRightTab = null;
         }
         this.menu.setSmithingVisible(this.smithingShown(), this.anvilPage);
+        if (this.openRightTab == SideTab.LOGISTICS && !this.menu.logisticsOn()) {
+            this.logisticsSlide.chase(0, 0.4, Chaser.EXP);
+            this.openRightTab = null;
+        }
+        this.tickFrogAddress();
+        this.menu.setLogisticsVisible(this.logisticsShown() && this.logisticsPackingPage());
         this.tickAnvilName();
         this.tickSmithingTable();
         this.categoryScroll.tickChaser();
@@ -700,12 +786,6 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final int column = (int) (mouseX - (this.leftPos + ITEMS_X)) / CELL;
         return line == null || line.isHeader() || column >= line.items().size() ? null : line.items().get(column);
     }
-
-    @Nullable
-    public ItemStack hoveredIngredient(final double mouseX, final double mouseY) {
-        final VaultContents.Entry entry = this.entryAt(this.lines(), mouseX, mouseY);
-        return entry == null ? null : entry.item();
-    }
     //#endregion
 
     //#region // --- DRAWING --- //
@@ -723,6 +803,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.renderCompacting(graphics, partialTicks, mouseX, mouseY);
         this.renderProcessing(graphics, partialTicks, mouseX, mouseY);
         this.renderSmithing(graphics, partialTicks, mouseX, mouseY);
+        this.renderLogistics(graphics, partialTicks, mouseX, mouseY);
         graphics.blit(TEXTURE, x + PANEL_X, y, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
         for (final SideTab tab : LEFT_TABS) {
             graphics.blit(TEXTURE, x + LEFT_TAB_X, y + this.leftTabY(tab), SETTINGS_TAB_U, this.overLeftTab(tab, mouseX, mouseY) ? TAB_HOVER_V : TAB_V,
@@ -965,6 +1046,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case COMPACTING -> this.compactingSlide;
             case PROCESSING -> this.processingSlide;
             case SMITHING -> this.smithingSlide;
+            case LOGISTICS -> this.logisticsSlide;
         };
     }
 
@@ -991,6 +1073,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.editingFilter = -1;
             this.filterScroll.startWithValue(0);
             this.feedingPage = false;
+            this.logisticsFilterPage = false;
+            this.logisticsRequestPage = false;
             this.anvilPage = true;
             this.openRightTab = next;
         }
@@ -1029,7 +1113,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (tab == SideTab.CUTTING || tab == SideTab.PROCESSING || tab == SideTab.SMITHING) {
             return new Rect2i(this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CUTTING_PANEL_Y, CUTTING_TEXTURE_WIDTH, CUTTING_HEIGHT);
         }
-        if (tab == SideTab.CRAFTING || tab == SideTab.COMPACTING) {
+        if (tab == SideTab.CRAFTING || tab == SideTab.COMPACTING || tab == SideTab.LOGISTICS) {
             return new Rect2i(this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y, PortAVaultMenu.CRAFTING_WIDTH, CRAFTING_HEIGHT);
         }
         if (tab == SideTab.SETTINGS) {
@@ -1261,22 +1345,28 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     @Nullable
     private SideTab footerPanel() {
         return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : this.compactingShown() ? SideTab.COMPACTING
-                : this.processingShown() ? SideTab.PROCESSING : this.smithingShown() ? SideTab.SMITHING : null;
+                : this.processingShown() ? SideTab.PROCESSING : this.smithingShown() ? SideTab.SMITHING : this.logisticsShown() ? SideTab.LOGISTICS : null;
     }
 
     private int[] footerButtons(final SideTab panel) {
         return panel == SideTab.CUTTING ? CUTTING_BUTTONS : panel == SideTab.COMPACTING ? COMPACTING_BUTTONS
-                : panel == SideTab.PROCESSING ? PROCESSING_BUTTONS : panel == SideTab.SMITHING ? SMITHING_BUTTONS : CRAFTING_BUTTONS;
+                : panel == SideTab.PROCESSING ? PROCESSING_BUTTONS : panel == SideTab.SMITHING ? SMITHING_BUTTONS
+                : panel == SideTab.LOGISTICS ? this.logisticsFilterPage ? LOGISTICS_FILTER_BUTTONS : LOGISTICS_BUTTONS : CRAFTING_BUTTONS;
     }
 
     private static int[] footerButtonX(final SideTab panel) {
         return panel == SideTab.CUTTING || panel == SideTab.PROCESSING || panel == SideTab.SMITHING ? CUTTING_BUTTON_X : panel == SideTab.COMPACTING ? COMPACTING_BUTTON_X
-                : CRAFTING_BUTTON_X;
+                : panel == SideTab.LOGISTICS ? LOGISTICS_BUTTON_X : CRAFTING_BUTTON_X;
+    }
+
+    private static int sheetShift(final ResourceLocation texture) {
+        return texture.equals(LOGISTICS_TEXTURE) || texture.equals(LOGISTICS_FILTER_TEXTURE) || texture.equals(LOGISTICS_REQUEST_TEXTURE) ? 1 : 0;
     }
 
     private static boolean isClearButton(final int button) {
         return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON || button == PortAVaultMenu.CUTTING_CLEAR_BUTTON || button == PortAVaultMenu.COMPACTING_CLEAR_BUTTON
-                || button == PortAVaultMenu.PROCESSING_CLEAR_BUTTON || button == PortAVaultMenu.SMITHING_CLEAR_BUTTON;
+                || button == PortAVaultMenu.PROCESSING_CLEAR_BUTTON || button == PortAVaultMenu.SMITHING_CLEAR_BUTTON
+                || button == PortAVaultMenu.LOGISTICS_CLEAR_BUTTON;
     }
 
     private boolean shiftsToVault(final SideTab panel) {
@@ -1298,6 +1388,16 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 case PERIODIC -> PROCESSING_PERIODIC_ICON;
             };
             case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> FUEL_ICON;
+            case PortAVaultMenu.LOGISTICS_RECEIVE_BUTTON -> this.menu.logisticsData().receive() ? SEND_RECEIVE_ICON : SEND_ONLY_ICON;
+            case PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON -> AUTO_SEND_ICON;
+            case PortAVaultMenu.LOGISTICS_AUTO_UNPACK_BUTTON -> AUTO_UNPACK_ICON;
+            case PortAVaultMenu.LOGISTICS_RECEIVE_WORN_BUTTON -> RECEIVE_WORN_ICON;
+            case PortAVaultMenu.LOGISTICS_WORN_AUTOMATION_BUTTON -> WORN_AUTOMATION_ICON;
+            case PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON -> switch (this.menu.logisticsData().listen()) {
+                case OFF -> LISTEN_OFF_ICON;
+                case OWNED -> LISTEN_OWNED_ICON;
+                case ALL -> LISTEN_ALL_ICON;
+            };
             case PortAVaultMenu.COMPACTING_AUTO_BUTTON -> switch (this.menu.compactingData().auto()) {
                 case OFF -> AUTO_OFF_ICON;
                 case INSERT -> INSERT_ICON;
@@ -1314,6 +1414,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case PortAVaultMenu.COMPACTING_TWO_BUTTON -> compacting.twoByTwoOnly();
             case PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON -> compacting.onlyReversible();
             case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> this.menu.processingData().refillFuel();
+            case PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON -> this.menu.logisticsData().autoSend();
+            case PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON -> this.menu.logisticsData().listen() != VaultLogisticsData.Listen.OFF;
+            case PortAVaultMenu.LOGISTICS_RECEIVE_BUTTON -> this.menu.logisticsData().receive();
+            case PortAVaultMenu.LOGISTICS_AUTO_UNPACK_BUTTON -> this.menu.logisticsData().autoUnpack();
+            case PortAVaultMenu.LOGISTICS_RECEIVE_WORN_BUTTON -> this.menu.logisticsData().receiveWorn();
+            case PortAVaultMenu.LOGISTICS_WORN_AUTOMATION_BUTTON -> this.menu.logisticsData().wornAutomation();
             default -> false;
         };
     }
@@ -1356,10 +1462,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 graphics.blit(CRAFTING_TEXTURE, left + buttonX[i], by, Math.min(trash.ordinal(), ButtonState.PRESSED.ordinal()) * CRAFTING_BUTTON_SIZE, TRASH_V,
                         CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE, 256, 256);
             } else {
-                this.renderGreyButton(graphics, left + buttonX[i], by, this.buttonState(button, hovered, this.footerToggled(panel, button)),
-                        this.footerIcon(panel, button));
+                this.renderGreyButton(graphics, left + buttonX[i], by, this.locked(button) ? ButtonState.DISABLED
+                        : this.buttonState(button, hovered, this.footerToggled(panel, button)), this.footerIcon(panel, button));
             }
         }
+    }
+
+    private boolean locked(final int button) {
+        return PortAVaultMenu.isAutomationButton(button) && this.menu.wornAutomationBlocked();
     }
 
     private ButtonState buttonState(final int button, final int hovered, final boolean toggled) {
@@ -1373,14 +1483,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private void renderGreyButton(final GuiGraphics graphics, final int x, final int y, final ButtonState state, final Icon icon) {
-        graphics.blit(icon.texture(), x, y, state.ordinal() * CRAFTING_BUTTON_SIZE, GREY_BUTTON_V, CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE,
+        graphics.blit(icon.texture(), x, y, state.ordinal() * CRAFTING_BUTTON_SIZE, GREY_BUTTON_V + sheetShift(icon.texture()), CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE,
                 256, 256);
         graphics.blit(icon.texture(), x + icon.x(), y + icon.y(), icon.u(), icon.v(), icon.width(), icon.height(), 256, 256);
     }
 
     private int footerButtonAt(final double mouseX, final double mouseY) {
         final SideTab panel = this.footerPanel();
-        if (panel == null) {
+        if (panel == null || panel == SideTab.LOGISTICS && this.logisticsRequestPage) {
             return Integer.MIN_VALUE;
         }
         final int left = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT;
@@ -1408,7 +1518,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
         final String key = "simulatedhoses.gui.port_a_vault.";
         final String own = key + (panel == SideTab.CUTTING ? "cutting_" : panel == SideTab.COMPACTING ? "compacting_" : panel == SideTab.PROCESSING ? "processing_"
-                : panel == SideTab.SMITHING ? "smithing_" : "crafting_");
+                : panel == SideTab.SMITHING ? "smithing_" : panel == SideTab.LOGISTICS ? (this.logisticsFilterPage ? "logistics_filters_" : "logistics_") : "crafting_");
         final VaultCompactingData compacting = this.menu.compactingData();
         final List<Component> lines = new ArrayList<>();
         switch (button) {
@@ -1417,9 +1527,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 lines.add(clickHint("click_to_toggle"));
             }
             case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_CLEAR_BUTTON,
-                 PortAVaultMenu.SMITHING_CLEAR_BUTTON -> {
+                 PortAVaultMenu.SMITHING_CLEAR_BUTTON, PortAVaultMenu.LOGISTICS_CLEAR_BUTTON -> {
                 lines.add(Component.translatable(own + "clear").withStyle(HEADER_STYLE));
-                final String confirm = panel == SideTab.COMPACTING || panel == SideTab.PROCESSING ? own + "clear_confirm" : key + "crafting_clear_confirm";
+                final String confirm = panel == SideTab.COMPACTING || panel == SideTab.PROCESSING || panel == SideTab.LOGISTICS && this.logisticsFilterPage
+                        ? own + "clear_confirm" : key + "crafting_clear_confirm";
                 final String tip = this.clearArmed ? confirm : own + "clear_tip";
                 for (final String line : Component.translatable(tip).getString().split("\\n")) {
                     lines.add(Component.literal(line).withStyle(this.clearArmed ? ChatFormatting.RED : ChatFormatting.GRAY));
@@ -1443,6 +1554,21 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 lines.add(clickHint("click_to_cycle"));
             }
             case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> lines.addAll(this.toggleTooltip("processing_fuel", this.menu.processingData().refillFuel()));
+            case PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON -> lines.addAll(this.toggleTooltip("logistics_auto_send", this.menu.logisticsData().autoSend()));
+            case PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON -> {
+                final VaultLogisticsData.Listen listen = this.menu.logisticsData().listen();
+                lines.add(Component.translatable(key + "logistics_listen", Component.translatable(key + "logistics_listen." + listen.getSerializedName())
+                        .withStyle(listen == VaultLogisticsData.Listen.OFF ? ChatFormatting.RED : ChatFormatting.GREEN)).withStyle(HEADER_STYLE));
+                for (final String line : Component.translatable(key + "logistics_listen." + listen.getSerializedName() + "_tip").getString().split("\\n")) {
+                    lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+                }
+                lines.add(clickHint("click_to_cycle"));
+            }
+            case PortAVaultMenu.LOGISTICS_RECEIVE_BUTTON -> lines.addAll(this.toggleTooltip("logistics_receive", this.menu.logisticsData().receive()));
+            case PortAVaultMenu.LOGISTICS_AUTO_UNPACK_BUTTON -> lines.addAll(this.toggleTooltip("logistics_auto_unpack", this.menu.logisticsData().autoUnpack()));
+            case PortAVaultMenu.LOGISTICS_RECEIVE_WORN_BUTTON -> lines.addAll(this.toggleTooltip("logistics_receive_worn", this.menu.logisticsData().receiveWorn()));
+            case PortAVaultMenu.LOGISTICS_WORN_AUTOMATION_BUTTON ->
+                    lines.addAll(this.toggleTooltip("logistics_worn_automation", this.menu.logisticsData().wornAutomation()));
             case PortAVaultMenu.COMPACTING_AUTO_BUTTON -> {
                 final VaultCompactingData.Auto auto = compacting.auto();
                 lines.add(Component.translatable(key + "compacting_auto", Component.translatable(key + (auto == VaultCompactingData.Auto.OFF ? "value_off" : "compacting_auto." + auto.getSerializedName()))
@@ -1572,7 +1698,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private PortAVaultMenu.FilterTarget boardTarget() {
-        return this.openRightTab == SideTab.PROCESSING ? this.processingPage() : PortAVaultMenu.FilterTarget.COMPACTING;
+        return this.openRightTab == SideTab.PROCESSING ? this.processingPage()
+                : this.openRightTab == SideTab.LOGISTICS ? PortAVaultMenu.FilterTarget.LOGISTICS : PortAVaultMenu.FilterTarget.COMPACTING;
     }
 
     private PortAVaultMenu.FilterTarget processingPage() {
@@ -1581,7 +1708,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Nullable
     private PortAVaultMenu.FilterTarget shownBoard() {
-        return this.compactingShown() ? PortAVaultMenu.FilterTarget.COMPACTING : this.processingShown() ? this.processingPage() : null;
+        return this.compactingShown() ? PortAVaultMenu.FilterTarget.COMPACTING : this.processingShown() ? this.processingPage()
+                : this.logisticsShown() && this.logisticsFilterPage ? PortAVaultMenu.FilterTarget.LOGISTICS : null;
     }
 
     private int checkRow(final PortAVaultMenu.FilterTarget target) {
@@ -1634,16 +1762,16 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             final int y = top + FILTER_ROWS_Y + Math.round((row - scrolled) * FILTER_ROW_PITCH);
             final int index = this.filterIndex(target, row);
             if (index >= 0) {
-                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_TAG_V, FILTER_BODY_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
+                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_TAG_V + sheetShift(texture), FILTER_BODY_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
                 if (check < 0 && index > 0) {
-                    graphics.blit(texture, x + FILTER_ARROW_X, y + 1, FILTER_ARROW_U, FILTER_UP_V, FILTER_ARROW_WIDTH, 8, 256, 256);
+                    graphics.blit(texture, x + FILTER_ARROW_X, y + 1, FILTER_ARROW_U, FILTER_UP_V + sheetShift(texture), FILTER_ARROW_WIDTH, 8, 256, 256);
                 }
                 if (check < 0 && index < filters.size() - 1) {
-                    graphics.blit(texture, x + FILTER_ARROW_X, y + 10, FILTER_ARROW_U, FILTER_DOWN_V, FILTER_ARROW_WIDTH, 8, 256, 256);
+                    graphics.blit(texture, x + FILTER_ARROW_X, y + 10, FILTER_ARROW_U, FILTER_DOWN_V + sheetShift(texture), FILTER_ARROW_WIDTH, 8, 256, 256);
                 }
                 graphics.renderItem(filters.get(index), x + FILTER_ICON_X, y + 1);
             } else if (row == check) {
-                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_CHECK_V, FILTER_CHECK_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
+                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_CHECK_V + sheetShift(texture), FILTER_CHECK_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
                 final ItemStack pending = this.menu.pendingFilter(target);
                 if (!pending.isEmpty()) {
                     graphics.pose().pushPose();
@@ -1653,7 +1781,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                     graphics.pose().popPose();
                 }
             } else {
-                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_NEW_V, FILTER_NEW_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
+                graphics.blit(texture, x, y, FILTER_TAG_U, FILTER_NEW_V + sheetShift(texture), FILTER_NEW_WIDTH, FILTER_ROW_HEIGHT, 256, 256);
             }
         }
         graphics.disableScissor();
@@ -1782,6 +1910,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                     case COMPACTING -> "compacting_";
                     case PROCESSING -> "processing_";
                     case FEEDING -> "feeding_";
+                    case LOGISTICS -> "logistics_";
                 };
                 if (!pending.isEmpty()) {
                     yield getTooltipFromItem(this.minecraft, pending);
@@ -1824,6 +1953,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (upgrade.getItem() instanceof VaultSmithingUpgradeItem) {
             return Component.translatable(key + "smithing");
         }
+        if (upgrade.getItem() instanceof VaultLogisticsUpgradeItem) {
+            return Component.translatable(key + "logistics");
+        }
         return upgrade.getHoverName();
     }
 
@@ -1846,14 +1978,17 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private boolean overPage(final double mouseX, final double mouseY) {
-        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + PAGE_X;
-        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + PAGE_Y;
-        return this.processingShown() && mouseX >= x && mouseX < x + PAGE_WIDTH && mouseY >= y && mouseY < y + PAGE_HEIGHT;
+        final boolean logistics = this.logisticsShown();
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + (logistics ? this.logisticsRequestPage ? REQUEST_PAGE_X : LOGISTICS_PAGE_X : PAGE_X);
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + (logistics ? this.logisticsRequestPage ? REQUEST_PAGE_Y : LOGISTICS_PAGE_Y : PAGE_Y);
+        return (this.processingShown() || this.logisticsShown()) && mouseX >= x && mouseX < x + PAGE_WIDTH && mouseY >= y && mouseY < y + PAGE_HEIGHT;
     }
 
     private List<Component> pageTooltip() {
-        final String key = "simulatedhoses.gui.port_a_vault.processing_page";
-        final String page = this.feedingPage ? ".feeding" : ".processing";
+        final boolean logistics = this.logisticsShown();
+        final String key = "simulatedhoses.gui.port_a_vault." + (logistics ? "logistics_page" : "processing_page");
+        final String page = logistics ? (this.logisticsFilterPage ? ".filters" : this.logisticsRequestPage ? ".request" : ".packing")
+                : this.feedingPage ? ".feeding" : ".processing";
         final List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(key, Component.translatable(key + page).withStyle(ChatFormatting.GOLD))
                 .withStyle(HEADER_STYLE));
@@ -1875,7 +2010,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private static void renderMute(final GuiGraphics graphics, final ResourceLocation texture, final int x, final int y, final boolean muted, final boolean hovered) {
-        graphics.blit(texture, x, y, (muted ? 2 : 0) * MUTE_SIZE + (hovered ? MUTE_SIZE : 0), MUTE_V, MUTE_SIZE, MUTE_SIZE, 256, 256);
+        graphics.blit(texture, x, y, (muted ? 2 : 0) * MUTE_SIZE + (hovered ? MUTE_SIZE : 0), MUTE_V + sheetShift(texture), MUTE_SIZE, MUTE_SIZE, 256, 256);
     }
 
     private void playCutSound() {
@@ -2184,6 +2319,818 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
     //#endregion
 
+    //#region // --- LOGISTICS PANEL --- //
+    private static final ResourceLocation LOGISTICS_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_logistics.png");
+    private static final int LOGISTICS_PANEL_WIDTH = 133;
+    private static final int LOGISTICS_PANEL_HEIGHT = 110;
+    private static final int FROG_BOX_X = 4;
+    private static final int FROG_BOX_Y = 19;
+    private static final int FROG_BOX_U = 150;
+    private static final int FROG_BOX_V = 151;
+    private static final int FROG_BOX_WIDTH = 64;
+    private static final int FROG_BOX_HEIGHT = 56;
+    private static final int FROG_TAG_X = 51;
+    private static final int FROG_TAG_Y = 11;
+    private static final int FROG_TAG_U = 136;
+    private static final int FROG_TAG_V = 80;
+    private static final int FROG_TAG_WIDTH = 83;
+    private static final int FROG_TAG_HEIGHT = 25;
+    private static final int FROG_ADDRESS_X = 77;
+    private static final int FROG_ADDRESS_Y = 21;
+    private static final int FROG_ADDRESS_WIDTH = 49;
+    private static final int FROG_SEND_X = 71;
+    private static final int FROG_SEND_Y = 47;
+    private static final int FROG_SEND_U = 150;
+    private static final int FROG_SEND_V = 107;
+    private static final int FROG_SEND_HOVER_V = 129;
+    private static final int FROG_SEND_WIDTH = 66;
+    private static final int FROG_SEND_HEIGHT = 20;
+    private static final int FROG_SEND_BODY_WIDTH = 58;
+    private static final int FROG_SEND_TEXT_Y = 6;
+    private static final int FROG_SEND_TEXT_COLOR = 0x252525;
+    private static final int FROG_MUTE_X = 120;
+    private static final int FROG_MUTE_Y = 69;
+    private static final int FROG_TAG_TAIL_WIDTH = 14;
+    private static final int OWN_ADDRESS_Y = 4;
+    private static final int HEADER_LEFT = 8;
+    private static final int HEADER_RIGHT = 124;
+    private static final int OWN_EDIT_GAP = 5;
+    private static final int OWN_EDIT_U = 90;
+    private static final int OWN_EDIT_V = 135;
+    private static final int OWN_EDIT_SIZE = 13;
+    private static final int OWN_EDIT_Y = OWN_ADDRESS_Y - 3;
+    private static final int OWN_ADDRESS_WIDTH = 2 * (HEADER_RIGHT - PortAVaultMenu.CRAFTING_WIDTH / 2 - OWN_EDIT_GAP - OWN_EDIT_SIZE);
+    private static final Icon SEND_RECEIVE_ICON = new Icon(LOGISTICS_TEXTURE, 19, 166, 11, 9, 4, 6);
+    private static final Icon SEND_ONLY_ICON = new Icon(LOGISTICS_TEXTURE, 35, 166, 11, 7, 4, 6);
+    private static final Icon AUTO_SEND_ICON = new Icon(LOGISTICS_TEXTURE, 51, 164, 10, 9, 4, 4);
+    private static final Icon LISTEN_OWNED_ICON = new Icon(LOGISTICS_TEXTURE, 67, 161, 11, 13, 4, 2);
+    private static final Icon LISTEN_ALL_ICON = new Icon(LOGISTICS_TEXTURE, 83, 161, 11, 13, 4, 2);
+    private static final Icon LISTEN_OFF_ICON = new Icon(LOGISTICS_TEXTURE, 99, 161, 11, 13, 4, 2);
+    private static final int[] LOGISTICS_BUTTONS = {PortAVaultMenu.LOGISTICS_CLEAR_BUTTON, PortAVaultMenu.LOGISTICS_RECEIVE_BUTTON,
+            PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON, PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON};
+    private static final int[] LOGISTICS_BUTTON_X = COMPACTING_BUTTON_X;
+    private static final ResourceLocation LOGISTICS_FILTER_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_logistics_extra.png");
+    private static final Icon RECEIVE_WORN_ICON = new Icon(LOGISTICS_FILTER_TEXTURE, 19, 162, 11, 11, 4, 3);
+    private static final Icon AUTO_UNPACK_ICON = new Icon(LOGISTICS_FILTER_TEXTURE, 34, 162, 12, 11, 3, 3);
+    private static final Icon WORN_AUTOMATION_ICON = new Icon(LOGISTICS_FILTER_TEXTURE, 51, 163, 11, 10, 4, 4);
+    private static final int BOX_FROG_LEFT = 85;
+    private static final int BOX_FROG_TOP = 31;
+    private static final int BOX_FROG_SIZE = 31;
+    private static final float BOX_FROG_CENTER_X = 101;
+    private static final float BOX_FROG_CENTER_Y = 44.5F;
+    private static final float BOX_FROG_PITCH = 30;
+    private static final float BOX_FROG_YAW = -45;
+    private static final Vector3f BOX_FROG_FROM = new Vector3f(2.9F, 11, 3.5F);
+    private static final Vector3f BOX_FROG_TO = new Vector3f(13.1F, 18.35F, 12.9F);
+    private static final float[] BOX_FROG_OFFSET = boxFrogOffset();
+    private static final ResourceLocation LOGISTICS_REQUEST_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_logistics_request.png");
+    private static final int REQUEST_X = 6;
+    private static final int REQUEST_Y = 20;
+    private static final int REQUEST_PITCH = 20;
+    private static final int REQUEST_COLUMNS = 6;
+    private static final int REQUEST_ROWS = 3;
+    private static final int REQUEST_KNOB_TRACK = REQUEST_ROWS * REQUEST_PITCH - 2;
+    private static final int REQUEST_SCROLL_X = 124;
+    private static final int REQUEST_ORDER_X = 7;
+    private static final int REQUEST_ORDER_Y = 84;
+    private static final int REQUEST_ORDER_PITCH = 15;
+    private static final int REQUEST_RECIPE_Y = REQUEST_ORDER_Y - 31;
+    private static final int REQUEST_RECIPE_PITCH = 20;
+    private static final int REQUEST_SEND_X = 94;
+    private static final int REQUEST_SEND_Y = 84;
+    private static final int REQUEST_SEND_U = 36;
+    private static final int REQUEST_SEND_HOVER_U = 85;
+    private static final int REQUEST_SEND_V = 118;
+    private static final int REQUEST_SEND_WIDTH = 45;
+    private static final int REQUEST_SEND_HEIGHT = 20;
+    private static final int REQUEST_SEND_BODY_WIDTH = 37;
+    private static final int REQUEST_PAGE_X = 120;
+    private static final int REQUEST_PAGE_Y = 71;
+    private static final int REQUEST_PAGE_U = 6;
+    private static final int REQUEST_PAGE_V = 120;
+    private static final int REQUEST_PAGE_HOVER_V = 128;
+    private static final float REQUEST_HOVER_SCALE = 1.075F;
+    private static final float BOX_FROG_SCALE = 28;
+    private static final float BOX_FROG_GROW = 0.12F;
+    private static final int[] LOGISTICS_FILTER_BUTTONS = {PortAVaultMenu.LOGISTICS_CLEAR_BUTTON, PortAVaultMenu.LOGISTICS_RECEIVE_WORN_BUTTON,
+            PortAVaultMenu.LOGISTICS_AUTO_UNPACK_BUTTON, PortAVaultMenu.LOGISTICS_WORN_AUTOMATION_BUTTON};
+    private static final int LOGISTICS_PAGE_U = 58;
+    private static final int LOGISTICS_PAGE_V = 113;
+    private static final int LOGISTICS_PAGE_HOVER_V = 121;
+
+    private boolean hasPacking() {
+        for (int i = 0; i < VaultLogisticsData.SLOTS; i++) {
+            if (this.menu.getSlot(PortAVaultMenu.LOGISTICS_PACK_SLOT + i).hasItem()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean overFrogSend(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + FROG_SEND_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + FROG_SEND_Y;
+        return this.logisticsShown() && this.logisticsPackingPage() && mouseX >= x && mouseX < x + FROG_SEND_WIDTH && mouseY >= y && mouseY < y + FROG_SEND_HEIGHT;
+    }
+
+    private int ownAddressX(final String text) {
+        return this.centredX(text.isEmpty() ? Component.translatable("simulatedhoses.gui.port_a_vault.logistics").getString() : text);
+    }
+
+    private static void rescroll(final EditBox box) {
+        final int cursor = box.getCursorPosition();
+        box.setCursorPosition(0);
+        for (int i = 0; i <= box.getValue().length(); i++) {
+            box.setCursorPosition(cursor);
+        }
+    }
+
+    private int centredX(final String text) {
+        return Math.max(HEADER_LEFT, PortAVaultMenu.CRAFTING_WIDTH / 2 - Math.min(this.font.width(text), OWN_ADDRESS_WIDTH) / 2);
+    }
+
+    private void renderOwnAddress(final GuiGraphics graphics, final int left, final int top) {
+        if (this.ownAddress == null || this.ownAddress.isFocused()) {
+            return;
+        }
+        final String value = this.ownAddress.getValue();
+        final int x = left + this.ownAddressX(value);
+        final int width;
+        if (value.isEmpty()) {
+            final Component title = Component.translatable("simulatedhoses.gui.port_a_vault.logistics");
+            graphics.drawString(this.font, title, x, top + OWN_ADDRESS_Y, CATEGORY_TITLE_COLOR, false);
+            width = Math.min(this.font.width(title), OWN_ADDRESS_WIDTH);
+        } else {
+            width = Math.min(this.font.width(value), OWN_ADDRESS_WIDTH);
+        }
+        graphics.blit(LOGISTICS_TEXTURE, x + width + OWN_EDIT_GAP, top + OWN_EDIT_Y, OWN_EDIT_U, OWN_EDIT_V, OWN_EDIT_SIZE, OWN_EDIT_SIZE, 256, 256);
+    }
+
+    private boolean overOwnAddress(final double mouseX, final double mouseY) {
+        if (!this.logisticsShown() || this.ownAddress == null) {
+            return false;
+        }
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + this.ownAddressX(this.ownAddress.getValue());
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + OWN_EDIT_Y;
+        final String value = this.ownAddress.getValue();
+        final int width = Math.min(this.font.width(value.isEmpty() ? Component.translatable("simulatedhoses.gui.port_a_vault.logistics").getString() : value),
+                OWN_ADDRESS_WIDTH);
+        return mouseX >= x && mouseX < x + width + OWN_EDIT_GAP + OWN_EDIT_SIZE && mouseY >= y && mouseY < y + OWN_EDIT_SIZE;
+    }
+
+    private void renderFrogAddressHint(final GuiGraphics graphics) {
+        if (!this.frogAddress.visible || this.frogAddress.isFocused() || !this.frogAddress.getValue().isEmpty()) {
+            return;
+        }
+        final int max = FROG_ADDRESS_WIDTH + 3;
+        String hint = Component.translatable("create.gui.stock_keeper.package_address").getString();
+        if (this.font.width(hint) > max) {
+            hint = this.font.plainSubstrByWidth(hint, max - this.font.width("...")).stripTrailing() + "...";
+        }
+        graphics.drawString(this.font, Component.literal(hint).withStyle(ChatFormatting.ITALIC), this.frogAddress.getX(), this.frogAddress.getY(),
+                TAG_HINT_COLOR, false);
+    }
+
+    private void renderFrogTagTail(final GuiGraphics graphics, final float partialTicks) {
+        if (!this.logisticsPackingPage() || this.logisticsSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.logisticsSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y;
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + PortAVaultMenu.CRAFTING_WIDTH, top + CRAFTING_HEIGHT);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 300);
+        RenderSystem.enableBlend();
+        graphics.blit(LOGISTICS_TEXTURE, left + FROG_TAG_X, top + FROG_TAG_Y, FROG_TAG_U, FROG_TAG_V, FROG_TAG_TAIL_WIDTH, FROG_TAG_HEIGHT, 256, 256);
+        RenderSystem.disableBlend();
+        graphics.pose().popPose();
+        graphics.disableScissor();
+    }
+
+    private boolean overFrogMute(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + FROG_MUTE_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + FROG_MUTE_Y;
+        return this.logisticsShown() && !this.logisticsRequestPage && mouseX >= x && mouseX < x + MUTE_SIZE && mouseY >= y && mouseY < y + MUTE_SIZE;
+    }
+
+    //#region // --- LOGISTICS REQUEST PAGE --- //
+    private boolean logisticsPackingPage() {
+        return !this.logisticsFilterPage && !this.logisticsRequestPage;
+    }
+
+    private boolean requestPageShown() {
+        return this.logisticsShown() && this.logisticsRequestPage;
+    }
+
+    public boolean requesting() {
+        return this.requestPageShown();
+    }
+
+    public List<BigItemStack> requestAvailable() {
+        final List<BigItemStack> available = new ArrayList<>();
+        for (final BigItemStack stack : this.menu.requestStock()) {
+            final int index = this.orderIndexOf(stack.stack);
+            final int left = stack.count - (index < 0 ? 0 : this.requestOrder.get(index).count);
+            if (left > 0) {
+                available.add(new BigItemStack(stack.stack.copyWithCount(1), left));
+            }
+        }
+        return available;
+    }
+
+    public void clearSearch() {
+        if (this.search != null) {
+            this.search.setValue("");
+        }
+    }
+
+    public VaultRequestCrafts requestCrafts() {
+        return this.requestCrafts;
+    }
+
+    public InventorySummary requestSummary() {
+        final InventorySummary summary = new InventorySummary();
+        for (final BigItemStack stack : this.menu.requestStock()) {
+            summary.add(stack.stack, stack.count);
+        }
+        return summary;
+    }
+
+    public void requestCraftable(final CraftableBigItemStack cbis, final int amount) {
+        this.requestCrafts.request(cbis, amount, this.requestSummary(), this.minecraft.level);
+    }
+
+    public boolean isOrdering(final ItemStack stack) {
+        return this.orderIndexOf(stack) >= 0;
+    }
+
+    public int requestSlotsFree() {
+        return VaultRequests.MAX_ORDER - this.requestOrder.size();
+    }
+
+    public void request(final ItemStack stack, final int amount) {
+        for (final BigItemStack available : this.menu.requestStock()) {
+            if (ItemStack.isSameItemSameComponents(available.stack, stack)) {
+                this.addToOrder(available, amount, false);
+                return;
+            }
+        }
+    }
+
+    private List<BigItemStack> requestShown() {
+        final String query = this.search == null ? "" : this.search.getValue().trim().toLowerCase(Locale.ROOT);
+        final List<BigItemStack> shown = new ArrayList<>();
+        for (final BigItemStack stack : this.menu.requestStock()) {
+            if (query.isEmpty() || stack.stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(query)) {
+                shown.add(stack);
+            }
+        }
+        return shown;
+    }
+
+    private int maxRequestScroll() {
+        final int rows = Mth.positiveCeilDiv(this.requestShown().size(), REQUEST_COLUMNS);
+        return Math.max(0, rows - REQUEST_ROWS);
+    }
+
+    private boolean overRequestStock(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + REQUEST_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + REQUEST_Y;
+        return this.requestPageShown() && mouseX >= x && mouseX < x + REQUEST_COLUMNS * REQUEST_PITCH && mouseY >= y && mouseY < y + REQUEST_ROWS * REQUEST_PITCH;
+    }
+
+    @Nullable
+    private BigItemStack requestStockAt(final double mouseX, final double mouseY) {
+        if (!this.overRequestStock(mouseX, mouseY) || this.recipeSlotAt(mouseX, mouseY) >= 0) {
+            return null;
+        }
+        final int column = (int) (mouseX - this.leftPos - PortAVaultMenu.CRAFTING_PANEL_LEFT - REQUEST_X) / REQUEST_PITCH;
+        final int row = (int) (mouseY - this.topPos - PortAVaultMenu.CRAFTING_PANEL_Y - REQUEST_Y) / REQUEST_PITCH;
+        final int index = (row + Math.round(this.requestScroll.getChaseTarget())) * REQUEST_COLUMNS + column;
+        final List<BigItemStack> shown = this.requestShown();
+        return index >= 0 && index < shown.size() ? shown.get(index) : null;
+    }
+
+    private int orderSlotAt(final double mouseX, final double mouseY) {
+        if (!this.requestPageShown()) {
+            return -1;
+        }
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + REQUEST_ORDER_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + REQUEST_ORDER_Y;
+        if (mouseY < y || mouseY >= y + 16 || mouseX < x || mouseX >= x + VaultRequests.MAX_ORDER * REQUEST_ORDER_PITCH) {
+            return -1;
+        }
+        return (int) (mouseX - x) / REQUEST_ORDER_PITCH;
+    }
+
+    private int recipeStripX() {
+        return REQUEST_X + (REQUEST_COLUMNS * REQUEST_PITCH - REQUEST_RECIPE_PITCH * this.requestCrafts.recipes.size()) / 2 + 1;
+    }
+
+    private int recipeSlotAt(final double mouseX, final double mouseY) {
+        if (!this.requestPageShown() || this.requestCrafts.recipes.isEmpty()) {
+            return -1;
+        }
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + this.recipeStripX();
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + REQUEST_RECIPE_Y;
+        if (mouseY < y || mouseY >= y + REQUEST_RECIPE_PITCH) {
+            return -1;
+        }
+        final int column = Mth.floorDiv((int) mouseX - x, REQUEST_RECIPE_PITCH);
+        return column >= 0 && column < this.requestCrafts.recipes.size() ? column : -1;
+    }
+
+    private boolean overRequestButton(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + REQUEST_SEND_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + REQUEST_SEND_Y;
+        return this.requestPageShown() && mouseX >= x && mouseX < x + REQUEST_SEND_WIDTH && mouseY >= y && mouseY < y + REQUEST_SEND_HEIGHT;
+    }
+
+    private int orderIndexOf(final ItemStack stack) {
+        for (int i = 0; i < this.requestOrder.size(); i++) {
+            if (ItemStack.isSameItemSameComponents(this.requestOrder.get(i).stack, stack)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void addToOrder(final BigItemStack available, final int amount, final boolean scrolled) {
+        final int index = this.orderIndexOf(available.stack);
+        if (index >= 0) {
+            final BigItemStack ordered = this.requestOrder.get(index);
+            final int current = ordered.count;
+            ordered.count = Math.min(available.count, ordered.count + amount);
+            if (scrolled && ordered.count != current) {
+                this.playUiSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
+            }
+        } else if (this.requestOrder.size() < VaultRequests.MAX_ORDER) {
+            this.requestOrder.add(new BigItemStack(available.stack.copyWithCount(1), Math.min(available.count, amount)));
+            this.playUiSound(SoundEvents.WOOL_STEP, 0.75F, 1.2F);
+            this.playUiSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 0.8F);
+        }
+    }
+
+    private void takeFromOrder(final int index, final int amount, final boolean scrolled) {
+        if (index < 0 || index >= this.requestOrder.size()) {
+            return;
+        }
+        final BigItemStack ordered = this.requestOrder.get(index);
+        final int current = ordered.count;
+        ordered.count -= amount;
+        if (ordered.count <= 0) {
+            this.requestOrder.remove(index);
+            this.playUiSound(SoundEvents.WOOL_STEP, 0.75F, 1.8F);
+            this.playUiSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 1.8F);
+        } else if (scrolled && ordered.count != current) {
+            this.playUiSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
+        }
+    }
+
+    private boolean scrollRequest(final double mouseX, final double mouseY, final double scrollY) {
+        if (!this.requestPageShown()) {
+            return false;
+        }
+        final boolean remove = scrollY < 0;
+        final int transfer = Mth.ceil(Math.abs(scrollY)) * (hasControlDown() ? 10 : 1);
+        final int recipe = this.recipeSlotAt(mouseX, mouseY);
+        if (recipe >= 0) {
+            this.requestCraftable(this.requestCrafts.recipes.get(recipe), remove ? -transfer : transfer);
+            return true;
+        }
+        final int slot = this.orderSlotAt(mouseX, mouseY);
+        if (slot >= 0) {
+            if (slot < this.requestOrder.size()) {
+                if (remove) {
+                    this.takeFromOrder(slot, transfer, true);
+                } else {
+                    final ItemStack ordered = this.requestOrder.get(slot).stack;
+                    for (final BigItemStack available : this.menu.requestStock()) {
+                        if (ItemStack.isSameItemSameComponents(available.stack, ordered)) {
+                            this.addToOrder(available, transfer, true);
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+        final BigItemStack available = this.requestStockAt(mouseX, mouseY);
+        if (available == null || !hasShiftDown() && this.maxRequestScroll() != 0) {
+            return false;
+        }
+        if (remove) {
+            this.takeFromOrder(this.orderIndexOf(available.stack), transfer, true);
+        } else {
+            this.addToOrder(available, transfer, true);
+        }
+        return true;
+    }
+
+    private boolean clickRequest(final double mouseX, final double mouseY, final int button) {
+        if (!this.requestPageShown() || button != 0 && button != 1) {
+            return false;
+        }
+        final int amount = hasShiftDown() ? -1 : 1;
+        final int recipe = this.recipeSlotAt(mouseX, mouseY);
+        if (recipe >= 0) {
+            final CraftableBigItemStack cbis = this.requestCrafts.recipes.get(recipe);
+            final int transfer = amount < 0 ? cbis.stack.getMaxStackSize() : hasControlDown() ? 10 : 1;
+            if (button == 1 && cbis.count == 0) {
+                this.requestCrafts.recipes.remove(cbis);
+            } else {
+                this.requestCraftable(cbis, button == 1 ? -transfer : transfer);
+            }
+            return true;
+        }
+        final BigItemStack available = this.requestStockAt(mouseX, mouseY);
+        if (available != null) {
+            final int stack = amount < 0 ? available.stack.getMaxStackSize() : hasControlDown() ? 10 : 1;
+            if (button == 0) {
+                this.addToOrder(available, stack, false);
+            } else {
+                this.takeFromOrder(this.orderIndexOf(available.stack), stack, false);
+            }
+            return true;
+        }
+        final int slot = this.orderSlotAt(mouseX, mouseY);
+        if (slot >= 0) {
+            if (slot < this.requestOrder.size()) {
+                this.takeFromOrder(slot, amount < 0 ? this.requestOrder.get(slot).stack.getMaxStackSize() : hasControlDown() ? 10 : 1, false);
+            }
+            return true;
+        }
+        if (button == 0 && this.overRequestButton(mouseX, mouseY)) {
+            if (!this.requestOrder.isEmpty()) {
+                this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
+                this.requestCrafts.update(this.minecraft.level);
+                PacketDistributor.sendToServer(new PortAVaultPackets.RequestOrder(this.menu.containerId, this.requestCrafts.build(this.minecraft.level)));
+                this.requestOrder.clear();
+                this.requestCrafts.recipes.clear();
+                this.requestSuccessTicks = 1;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void renderRequestStock(final GuiGraphics graphics, final int left, final int top, final float partialTicks, final int mouseX, final int mouseY) {
+        final List<BigItemStack> shown = this.requestShown();
+        final int maxScroll = this.maxRequestScroll();
+        if (this.requestScroll.getChaseTarget() > maxScroll) {
+            this.requestScroll.startWithValue(maxScroll);
+        }
+        final float scrolled = Mth.clamp(this.requestScroll.getValue(partialTicks), 0, maxScroll);
+        if (maxScroll > 0) {
+            final int knobY = top + REQUEST_Y + Math.round((REQUEST_KNOB_TRACK - CUT_KNOB_HEIGHT) * scrolled / maxScroll);
+            graphics.blit(CUTTING_TEXTURE, left + REQUEST_SCROLL_X, knobY, CUT_KNOB_U, CUT_KNOB_V, CUT_KNOB_WIDTH, CUT_KNOB_HEIGHT, 256, 256);
+        }
+        if (shown.isEmpty()) {
+            final byte status = this.menu.requestStatus();
+            final String key = status != VaultRequests.OK ? VaultRequests.statusKey(status)
+                    : this.menu.requestStock().isEmpty() ? "logistics_request_nothing" : null;
+            final Component message = key == null ? CreateLang.translate("gui.stock_keeper.no_search_results").component()
+                    : Component.translatable("simulatedhoses.gui.port_a_vault." + key);
+            final List<FormattedCharSequence> lines = this.font.split(message, REQUEST_COLUMNS * REQUEST_PITCH);
+            int y = top + REQUEST_Y + (REQUEST_ROWS * REQUEST_PITCH - lines.size() * this.font.lineHeight) / 2;
+            for (final FormattedCharSequence line : lines) {
+                final int lineX = left + REQUEST_X + (REQUEST_COLUMNS * REQUEST_PITCH - this.font.width(line)) / 2;
+                graphics.drawString(this.font, line, lineX + 1, y + 1, TEXT_DARK, false);
+                graphics.drawString(this.font, line, lineX, y, TEXT_LIGHT, false);
+                y += this.font.lineHeight;
+            }
+            return;
+        }
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top + REQUEST_Y, left + REQUEST_X + REQUEST_COLUMNS * REQUEST_PITCH,
+                top + REQUEST_Y + REQUEST_ROWS * REQUEST_PITCH);
+        final BigItemStack hovered = this.requestStockAt(mouseX, mouseY);
+        for (int row = Math.max(0, Mth.floor(scrolled)); row <= scrolled + REQUEST_ROWS; row++) {
+            for (int column = 0; column < REQUEST_COLUMNS; column++) {
+                final int index = row * REQUEST_COLUMNS + column;
+                if (index >= shown.size()) {
+                    break;
+                }
+                final BigItemStack stack = shown.get(index);
+                final int ordered = this.orderIndexOf(stack.stack) < 0 ? 0 : this.requestOrder.get(this.orderIndexOf(stack.stack)).count;
+                final int x = left + REQUEST_X + column * REQUEST_PITCH;
+                final int y = top + REQUEST_Y + Math.round((row - scrolled) * REQUEST_PITCH);
+                AllGuiTextures.STOCK_KEEPER_REQUEST_SLOT.render(graphics, x, y);
+                this.renderRequestEntry(graphics, stack.stack, Math.max(0, stack.count - ordered), x + 1, y + 1, stack == hovered, false);
+            }
+        }
+        graphics.disableScissor();
+    }
+
+    private void renderRequestEntry(final GuiGraphics graphics, final ItemStack stack, final int count, final int x, final int y, final boolean hovered,
+                                    final boolean craftable) {
+        if (count <= 0 && !craftable) {
+            return;
+        }
+        final PoseStack ms = graphics.pose();
+        ms.pushPose();
+        ms.translate(x + 8, y + 8, 0);
+        if (hovered) {
+            ms.scale(REQUEST_HOVER_SCALE, REQUEST_HOVER_SCALE, 1);
+        }
+        ms.translate(-8, -8, 0);
+        graphics.renderItem(stack, 0, 0);
+        ms.popPose();
+        ms.pushPose();
+        ms.translate(x - 1, y - 1, 190);
+        graphics.renderItemDecorations(this.font, stack, 1, 1, "");
+        ms.translate(0, 0, 10);
+        if (count > 1 || craftable) {
+            drawRequestCount(graphics, count);
+        }
+        ms.popPose();
+    }
+
+    private static void drawRequestCount(final GuiGraphics graphics, final int count) {
+        String text = count >= 1_000_000 ? count / 1_000_000 + "m" : count >= 10_000 ? count / 1000 + "k"
+                : count >= 1000 ? count * 10 / 1000 / 10F + "k" : count >= 100 ? count + "" : " " + count;
+        if (count >= BigItemStack.INF) {
+            text = "+";
+        }
+        final AllGuiTextures numbers = AllGuiTextures.NUMBERS;
+        int x = (int) Math.floor(-text.length() * 2.5);
+        for (final char c : text.toCharArray()) {
+            int xOffset = (c - '0') * 6;
+            int spriteWidth = numbers.getWidth();
+            switch (c) {
+                case ' ' -> {
+                    x += 4;
+                    continue;
+                }
+                case '.' -> {
+                    spriteWidth = 3;
+                    xOffset = 60;
+                }
+                case 'k' -> xOffset = 64;
+                case 'm' -> {
+                    spriteWidth = 7;
+                    xOffset = 70;
+                }
+                case '+' -> {
+                    spriteWidth = 9;
+                    xOffset = 84;
+                }
+                default -> {
+                }
+            }
+            RenderSystem.enableBlend();
+            graphics.blit(numbers.location, 14 + x, 10, 0, numbers.getStartX() + xOffset, numbers.getStartY(), spriteWidth, numbers.getHeight(), 256, 256);
+            x += spriteWidth - 1;
+        }
+    }
+
+    private void renderRequestFooter(final GuiGraphics graphics, final int left, final int top, final int mouseX, final int mouseY) {
+        final int hoveredSlot = this.orderSlotAt(mouseX, mouseY);
+        for (int i = 0; i < this.requestOrder.size(); i++) {
+            final BigItemStack ordered = this.requestOrder.get(i);
+            this.renderRequestEntry(graphics, ordered.stack, ordered.count, left + REQUEST_ORDER_X + i * REQUEST_ORDER_PITCH, top + REQUEST_ORDER_Y,
+                    i == hoveredSlot, false);
+        }
+        final List<CraftableBigItemStack> recipes = this.requestCrafts.recipes;
+        if (!recipes.isEmpty()) {
+            final PoseStack ms = graphics.pose();
+            final int hoveredRecipe = this.recipeSlotAt(mouseX, mouseY);
+            ms.pushPose();
+            ms.translate(left + this.recipeStripX(), top + REQUEST_RECIPE_Y, 200);
+            int xoffset = -3;
+            AllGuiTextures.STOCK_KEEPER_REQUEST_BLUEPRINT_LEFT.render(graphics, xoffset, -3);
+            xoffset += 10;
+            for (int i = 0; i <= (recipes.size() - 1) * 5; i++) {
+                AllGuiTextures.STOCK_KEEPER_REQUEST_BLUEPRINT_MIDDLE.render(graphics, xoffset, -3);
+                xoffset += 4;
+            }
+            AllGuiTextures.STOCK_KEEPER_REQUEST_BLUEPRINT_RIGHT.render(graphics, xoffset, -3);
+            for (int i = 0; i < recipes.size(); i++) {
+                final CraftableBigItemStack recipe = recipes.get(i);
+                this.renderRequestEntry(graphics, recipe.stack, recipe.count, i * REQUEST_RECIPE_PITCH + 1, 1, i == hoveredRecipe, true);
+            }
+            ms.popPose();
+        }
+        final boolean justSent = this.requestOrder.isEmpty() && this.requestSuccessTicks > 0;
+        final float partialTicks = AnimationTickHolder.getPartialTicks();
+        graphics.blit(LOGISTICS_REQUEST_TEXTURE, left + REQUEST_SEND_X, top + REQUEST_SEND_Y, this.overRequestButton(mouseX, mouseY) && !justSent
+                ? REQUEST_SEND_HOVER_U : REQUEST_SEND_U, REQUEST_SEND_V, REQUEST_SEND_WIDTH, REQUEST_SEND_HEIGHT, 256, 256);
+        final Component send = Component.translatable("create.gui.stock_keeper.send");
+        final int sendX = left + REQUEST_SEND_X + (REQUEST_SEND_BODY_WIDTH - this.font.width(send) + 1) / 2;
+        if (justSent) {
+            final float alpha = Mth.clamp((this.requestSuccessTicks + partialTicks - 5F) / 5F, 0F, 1F);
+            final PoseStack ms = graphics.pose();
+            ms.pushPose();
+            ms.translate(alpha * alpha * 50, 0, 0);
+            if (this.requestSuccessTicks < 10) {
+                graphics.drawString(this.font, send, sendX, top + REQUEST_SEND_Y + FROG_SEND_TEXT_Y,
+                        new Color(FROG_SEND_TEXT_COLOR).setAlpha(1 - alpha * alpha).getRGB(), false);
+            }
+            ms.popPose();
+            final Component msg = Component.translatable("create.gui.stock_keeper.request_sent");
+            final float bannerAlpha = Mth.clamp((this.requestSuccessTicks + partialTicks - 10F) / 5F, 0F, 1F);
+            final int msgX = left + REQUEST_ORDER_X + (VaultRequests.MAX_ORDER * REQUEST_ORDER_PITCH) / 2 - (this.font.width(msg) + 10) / 2;
+            final int msgY = top + REQUEST_ORDER_Y + 4;
+            if (bannerAlpha > 0) {
+                final int w = this.font.width(msg) + 14;
+                AllGuiTextures.STOCK_KEEPER_REQUEST_BANNER_L.render(graphics, msgX - 8, msgY - 4);
+                UIRenderHelper.drawStretched(graphics, msgX, msgY - 4, w, 16, 0, AllGuiTextures.STOCK_KEEPER_REQUEST_BANNER_M);
+                AllGuiTextures.STOCK_KEEPER_REQUEST_BANNER_R.render(graphics, msgX + this.font.width(msg) + 10, msgY - 4);
+                graphics.drawString(this.font, msg, msgX + 5, msgY, new Color(0x8C5D4B).setAlpha(bannerAlpha).getRGB(), false);
+            }
+        } else {
+            graphics.drawString(this.font, send, sendX, top + REQUEST_SEND_Y + FROG_SEND_TEXT_Y, FROG_SEND_TEXT_COLOR, false);
+        }
+    }
+
+    private boolean renderRequestTooltip(final GuiGraphics graphics, final int mouseX, final int mouseY) {
+        final int recipe = this.recipeSlotAt(mouseX, mouseY);
+        if (recipe >= 0) {
+            final List<Component> lines = new ArrayList<>(this.requestCrafts.recipes.get(recipe).stack.getTooltipLines(
+                    Item.TooltipContext.of(this.minecraft.level), this.minecraft.player, TooltipFlag.NORMAL));
+            if (!lines.isEmpty()) {
+                lines.set(0, Component.translatable("create.gui.stock_keeper.craft", lines.get(0).copy()));
+            }
+            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return true;
+        }
+        final BigItemStack available = this.requestStockAt(mouseX, mouseY);
+        final int slot = this.orderSlotAt(mouseX, mouseY);
+        final ItemStack stack = available != null ? available.stack : slot >= 0 && slot < this.requestOrder.size() ? this.requestOrder.get(slot).stack : null;
+        if (stack != null) {
+            graphics.renderTooltip(this.font, stack, mouseX, mouseY);
+            return true;
+        }
+        return false;
+    }
+
+    @Nullable
+    public ItemStack hoveredIngredient(final double mouseX, final double mouseY) {
+        final int recipe = this.recipeSlotAt(mouseX, mouseY);
+        if (recipe >= 0) {
+            return this.requestCrafts.recipes.get(recipe).stack;
+        }
+        final BigItemStack available = this.requestStockAt(mouseX, mouseY);
+        if (available != null) {
+            return available.stack;
+        }
+        final int slot = this.orderSlotAt(mouseX, mouseY);
+        if (slot >= 0 && slot < this.requestOrder.size()) {
+            return this.requestOrder.get(slot).stack;
+        }
+        final VaultContents.Entry entry = this.entryAt(this.lines(), mouseX, mouseY);
+        return entry == null ? null : entry.item();
+    }
+
+    public static void receive(final PortAVaultPackets.Refused packet) {
+        if (Minecraft.getInstance().screen instanceof final PortAVaultScreen screen && screen.menu.containerId == packet.containerId()) {
+            screen.playUiSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
+            screen.requestSuccessTicks = 0;
+        }
+    }
+
+    //#endregion
+
+    private boolean overBoxFrog(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + BOX_FROG_LEFT;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + BOX_FROG_TOP;
+        return this.logisticsShown() && this.logisticsFilterPage && mouseX >= x && mouseX < x + BOX_FROG_SIZE && mouseY >= y && mouseY < y + BOX_FROG_SIZE;
+    }
+
+    private static float[] boxFrogOffset() {
+        final Matrix4f turn = new Matrix4f().scale(1, -1, 1).rotateX((float) Math.toRadians(BOX_FROG_PITCH)).rotateY((float) Math.toRadians(BOX_FROG_YAW));
+        float minX = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            final Vector3f corner = turn.transformPosition(new Vector3f((i & 1) == 0 ? BOX_FROG_FROM.x : BOX_FROG_TO.x,
+                    (i & 2) == 0 ? BOX_FROG_FROM.y : BOX_FROG_TO.y, (i & 4) == 0 ? BOX_FROG_FROM.z : BOX_FROG_TO.z).div(16));
+            minX = Math.min(minX, corner.x);
+            maxX = Math.max(maxX, corner.x);
+            minY = Math.min(minY, corner.y);
+            maxY = Math.max(maxY, corner.y);
+        }
+        return new float[]{(minX + maxX) / 2, (minY + maxY) / 2};
+    }
+
+    private void renderBoxFrog(final GuiGraphics graphics, final int left, final int top, final float partialTicks, final int mouseX, final int mouseY) {
+        final boolean hovered = this.overBoxFrog(mouseX, mouseY);
+        if (hovered && !this.boxFrogHovered && !PortAVaultUiState.frogMuted()) {
+            final float pitch = 0.9F + this.minecraft.level.random.nextFloat() * 0.2F;
+            for (int i = 0; i < 2; i++) {
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FROG_AMBIENT, pitch, 1));
+            }
+        }
+        this.boxFrogHovered = hovered;
+        this.boxFrogHover.chase(hovered ? 1 : 0, 0.4, Chaser.EXP);
+        final float hover = this.boxFrogHover.getValue(partialTicks);
+        final BlockState state = HoseBlocks.PORT_A_VAULT.get().defaultBlockState().setValue(PortAVaultBlock.COLOR, PortAVaultItem.color(this.menu.appearance()));
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + PortAVaultMenu.CRAFTING_WIDTH, top + CRAFTING_HEIGHT);
+        final PoseStack ms = graphics.pose();
+        ms.pushPose();
+        final float scale = BOX_FROG_SCALE * (1 + hover * BOX_FROG_GROW);
+        ms.translate(left + BOX_FROG_CENTER_X - BOX_FROG_OFFSET[0] * scale, top + BOX_FROG_CENTER_Y - BOX_FROG_OFFSET[1] * scale, 150);
+        ms.scale(scale, -scale, scale);
+        ms.mulPose(Axis.XP.rotationDegrees(BOX_FROG_PITCH));
+        ms.mulPose(Axis.YP.rotationDegrees(BOX_FROG_YAW));
+        final MultiBufferSource.BufferSource buffer = graphics.bufferSource();
+        VaultFrogRendering.render(ms, buffer, () -> buffer.getBuffer(RenderType.cutout()), state, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, null, -1,
+                ItemStack.EMPTY, hover, 0, false, false);
+        graphics.flush();
+        ms.popPose();
+        graphics.disableScissor();
+    }
+
+    private boolean logisticsShown() {
+        return this.openRightTab == SideTab.LOGISTICS && this.logisticsSlide.getValue() > 0.99F && this.menu.logisticsOn();
+    }
+
+    private void renderLogistics(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.logisticsSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.logisticsSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y;
+        final ResourceLocation sheet = this.logisticsFilterPage ? LOGISTICS_FILTER_TEXTURE : this.logisticsRequestPage ? LOGISTICS_REQUEST_TEXTURE : LOGISTICS_TEXTURE;
+        graphics.blit(sheet, left, top - 1, 0, 0, LOGISTICS_PANEL_WIDTH, LOGISTICS_PANEL_HEIGHT, 256, 256);
+        this.renderOwnAddress(graphics, left, top);
+        if (this.logisticsFilterPage) {
+            this.renderFilterBoard(graphics, PortAVaultMenu.FilterTarget.LOGISTICS, LOGISTICS_FILTER_TEXTURE, partialTicks, left, top);
+            this.renderBoxFrog(graphics, left, top, partialTicks, mouseX, mouseY);
+        } else if (this.logisticsRequestPage) {
+            this.renderRequestStock(graphics, left, top, partialTicks, mouseX, mouseY);
+        } else {
+            RenderSystem.enableBlend();
+            graphics.blit(LOGISTICS_TEXTURE, left + FROG_BOX_X, top + FROG_BOX_Y, FROG_BOX_U, FROG_BOX_V, FROG_BOX_WIDTH, FROG_BOX_HEIGHT, 256, 256);
+            graphics.blit(LOGISTICS_TEXTURE, left + FROG_TAG_X + FROG_TAG_TAIL_WIDTH, top + FROG_TAG_Y, FROG_TAG_U + FROG_TAG_TAIL_WIDTH, FROG_TAG_V,
+                    FROG_TAG_WIDTH - FROG_TAG_TAIL_WIDTH, FROG_TAG_HEIGHT, 256, 256);
+            RenderSystem.disableBlend();
+            graphics.blit(LOGISTICS_TEXTURE, left + FROG_SEND_X, top + FROG_SEND_Y, FROG_SEND_U, this.overFrogSend(mouseX, mouseY) ? FROG_SEND_HOVER_V : FROG_SEND_V,
+                    FROG_SEND_WIDTH, FROG_SEND_HEIGHT, 256, 256);
+            this.renderFrogAddressHint(graphics);
+            final Component send = Component.translatable("create.gui.stock_keeper.send");
+            graphics.drawString(this.font, send, left + FROG_SEND_X + (FROG_SEND_BODY_WIDTH - this.font.width(send) + 1) / 2, top + FROG_SEND_Y + FROG_SEND_TEXT_Y,
+                    FROG_SEND_TEXT_COLOR, false);
+        }
+        if (!this.logisticsRequestPage) {
+            renderMute(graphics, sheet, left + FROG_MUTE_X, top + FROG_MUTE_Y, PortAVaultUiState.frogMuted(), this.overFrogMute(mouseX, mouseY));
+        }
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + PortAVaultMenu.CRAFTING_WIDTH, top + CRAFTING_HEIGHT);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 300);
+        if (this.logisticsRequestPage) {
+            graphics.blit(sheet, left + REQUEST_PAGE_X, top + REQUEST_PAGE_Y, REQUEST_PAGE_U,
+                    this.overPage(mouseX, mouseY) ? REQUEST_PAGE_HOVER_V : REQUEST_PAGE_V, PAGE_WIDTH, PAGE_HEIGHT, 256, 256);
+        } else {
+            graphics.blit(sheet, left + LOGISTICS_PAGE_X, top + LOGISTICS_PAGE_Y, LOGISTICS_PAGE_U,
+                    this.overPage(mouseX, mouseY) ? LOGISTICS_PAGE_HOVER_V : LOGISTICS_PAGE_V, PAGE_WIDTH, PAGE_HEIGHT, 256, 256);
+        }
+        graphics.pose().popPose();
+        graphics.disableScissor();
+        if (this.logisticsRequestPage) {
+            this.renderRequestFooter(graphics, left, top, mouseX, mouseY);
+        } else {
+            this.renderFooter(graphics, SideTab.LOGISTICS, left, top, mouseX, mouseY);
+        }
+    }
+
+    private void tickFrogAddress() {
+        if (this.frogAddress == null || this.ownAddress == null) {
+            return;
+        }
+        final boolean shown = this.logisticsShown();
+        for (final EditBox box : List.of(this.frogAddress, this.ownAddress)) {
+            box.visible = shown && (box == this.ownAddress || this.logisticsPackingPage());
+            if (!box.visible && box.isFocused()) {
+                box.setFocused(false);
+                this.setFocused(null);
+            }
+        }
+        final VaultLogisticsData data = this.menu.logisticsData();
+        if (!this.frogAddress.isFocused() && !data.address().equals(this.frogAddress.getValue())) {
+            this.sentFrogAddress = data.address();
+            this.frogAddress.setValue(data.address());
+        }
+        if (!this.ownAddress.isFocused() && !data.ownAddress().equals(this.ownAddress.getValue())) {
+            this.sentOwnAddress = data.ownAddress();
+            this.ownAddress.setValue(data.ownAddress());
+        }
+    }
+
+    private void sendFrogAddress(final String address) {
+        if (!address.equals(this.sentFrogAddress) && this.menu.logisticsOn()) {
+            this.sentFrogAddress = address;
+            PacketDistributor.sendToServer(new PortAVaultPackets.FrogAddress(this.menu.containerId, address, false));
+        }
+    }
+
+    private void sendOwnAddress(final String address) {
+        if (!address.equals(this.sentOwnAddress) && this.menu.logisticsOn()) {
+            this.sentOwnAddress = address;
+            PacketDistributor.sendToServer(new PortAVaultPackets.FrogAddress(this.menu.containerId, address, true));
+        }
+    }
+    //#endregion
+
     //#region // --- CUTTING PANEL --- //
     private List<VaultCutting.Option> cuttingOptions() {
         final ItemStack input = this.menu.cuttingInput();
@@ -2458,6 +3405,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     protected void renderForeground(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTicks) {
+        this.renderFrogTagTail(graphics, partialTicks);
         this.renderLatches(graphics);
         final int latch = this.latchAt(mouseX, mouseY);
         if (latch >= 0) {
@@ -2534,6 +3482,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, this.smithingPageTooltip(), mouseX, mouseY);
             return;
         }
+        if (this.overFrogSend(mouseX, mouseY)) {
+            final List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("simulatedhoses.gui.port_a_vault.logistics_send").withStyle(HEADER_STYLE));
+            for (final String line : Component.translatable("simulatedhoses.gui.port_a_vault.logistics_send_tip").getString().split("\\n")) {
+                lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+            }
+            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return;
+        }
         final Component smithingTip = this.smithingTooltip(mouseX, mouseY);
         if (smithingTip != null) {
             graphics.renderTooltip(this.font, this.font.split(smithingTip, SMITHING_TOOLTIP_WIDTH), mouseX, mouseY);
@@ -2547,6 +3504,17 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_sound", !PortAVaultUiState.furnaceMuted()), mouseX, mouseY);
             return;
         }
+        if (this.overOwnAddress(mouseX, mouseY) && !this.ownAddress.isFocused()) {
+            graphics.renderComponentTooltip(this.font, List.of(
+                    Component.translatable("create.gui.package_port.catch_packages").withStyle(HEADER_STYLE),
+                    Component.translatable("simulatedhoses.gui.port_a_vault.logistics_own_address_empty").withStyle(ChatFormatting.GRAY),
+                    Component.translatable("create.gui.package_port.catch_packages_wildcard").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+            return;
+        }
+        if (this.overFrogMute(mouseX, mouseY)) {
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("logistics_sound", !PortAVaultUiState.frogMuted()), mouseX, mouseY);
+            return;
+        }
         if (this.overCompactNow(mouseX, mouseY)) {
             final List<Component> lines = this.menu.compactingData().auto() == VaultCompactingData.Auto.OFF ? this.toggleTooltip("compacting_now", null)
                     : List.of(Component.translatable("simulatedhoses.gui.port_a_vault.compacting_now_disabled").withStyle(ChatFormatting.RED));
@@ -2558,9 +3526,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, this.filterTooltip(filterHit), mouseX, mouseY);
             return;
         }
+        if (this.renderRequestTooltip(graphics, mouseX, mouseY)) {
+            return;
+        }
         final int footerButton = this.footerButtonAt(mouseX, mouseY);
         if (footerButton != Integer.MIN_VALUE) {
             final List<Component> lines = this.footerTooltip(footerButton);
+            if (this.locked(footerButton)) {
+                lines.set(lines.size() - 1, Component.translatable("simulatedhoses.gui.port_a_vault.logistics_worn_locked").withStyle(ChatFormatting.RED));
+            }
             graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
             return;
         }
@@ -2640,6 +3614,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.stopEditingCategory();
             return true;
         }
+        if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && this.getFocused() instanceof final EditBox box
+                && (box == this.ownAddress || box == this.frogAddress)) {
+            box.setFocused(false);
+            this.setFocused(null);
+            return true;
+        }
         if (!(this.getFocused() instanceof EditBox) && PortAVaultKeys.OPEN.matches(keyCode, scanCode)) {
             this.onClose();
             return true;
@@ -2649,6 +3629,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+        if (this.clickRequest(mouseX, mouseY, button)) {
+            return true;
+        }
         final SideTab sideTab = button == 0 ? this.leftTabAt(mouseX, mouseY) : null;
         if (sideTab != null) {
             this.toggleTab(sideTab);
@@ -2675,6 +3658,30 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.toggleTab(SideTab.SMITHING);
             return true;
         }
+        if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultLogisticsUpgradeItem) {
+            this.toggleTab(SideTab.LOGISTICS);
+            return true;
+        }
+        if (button == 0 && this.overFrogSend(mouseX, mouseY)) {
+            if (this.hasPacking()) {
+                this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.LOGISTICS_SEND_BUTTON);
+                this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
+            }
+            return true;
+        }
+        if (button == 0 && this.ownAddress != null && this.ownAddress.visible && !this.ownAddress.isFocused() && this.overOwnAddress(mouseX, mouseY)) {
+            this.setFocused(this.ownAddress);
+            this.ownAddress.setFocused(true);
+            this.ownAddress.moveCursorToEnd(false);
+            return true;
+        }
+        for (final EditBox box : new EditBox[]{this.frogAddress, this.ownAddress}) {
+            if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && !box.isFocused()) {
+                this.setFocused(box);
+                box.setFocused(true);
+                return true;
+            }
+        }
         if ((button == 0 || button == 1) && this.overSmithingPage(mouseX, mouseY)) {
             this.anvilPage = !this.anvilPage;
             this.menu.setSmithingVisible(this.smithingShown(), this.anvilPage);
@@ -2698,7 +3705,17 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return true;
         }
         if ((button == 0 || button == 1) && this.overPage(mouseX, mouseY)) {
-            this.feedingPage = !this.feedingPage;
+            if (this.logisticsShown()) {
+                final int page = (this.logisticsRequestPage ? 1 : this.logisticsFilterPage ? 2 : 0) + (button == 0 ? 1 : 2);
+                this.logisticsRequestPage = page % 3 == 1;
+                this.logisticsFilterPage = page % 3 == 2;
+                this.requestScroll.startWithValue(0);
+                if (this.logisticsRequestPage) {
+                    this.playUiSound(SoundEvents.WOOD_HIT, 0.5F, 1.5F);
+                }
+            } else {
+                this.feedingPage = !this.feedingPage;
+            }
             this.addingFilter = false;
             this.editingFilter = -1;
             this.filterScroll.startWithValue(0);
@@ -2713,6 +3730,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (button == 0 && this.overFurnaceMute(mouseX, mouseY)) {
             this.playToggleSound(PortAVaultUiState.furnaceMuted());
             PortAVaultUiState.setFurnaceMuted(!PortAVaultUiState.furnaceMuted());
+            return true;
+        }
+        if (button == 0 && this.overFrogMute(mouseX, mouseY)) {
+            this.playToggleSound(PortAVaultUiState.frogMuted());
+            PortAVaultUiState.setFrogMuted(!PortAVaultUiState.frogMuted());
             return true;
         }
         final FilterHit filterHit = button == 0 ? this.filterAt(mouseX, mouseY) : null;
@@ -2763,12 +3785,21 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.COMPACTING_AUTO_BACK_BUTTON);
             return true;
         }
+        if (button == 1 && this.footerButtonAt(mouseX, mouseY) == PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON && this.minecraft.gameMode != null
+                && !this.locked(PortAVaultMenu.LOGISTICS_AUTO_PACK_BUTTON)) {
+            this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.LOGISTICS_AUTO_PACK_BACK_BUTTON);
+            return true;
+        }
         if (button == 1 && this.footerButtonAt(mouseX, mouseY) == PortAVaultMenu.PROCESSING_AUTO_BUTTON && this.minecraft.gameMode != null) {
             this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.PROCESSING_AUTO_BACK_BUTTON);
             return true;
         }
         final int craftingButton = button == 0 ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
+        if (craftingButton != Integer.MIN_VALUE && this.locked(craftingButton)) {
+            return true;
+        }
         if (craftingButton != Integer.MIN_VALUE) {
             this.pressedCraftingButton = craftingButton;
             final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
@@ -2776,7 +3807,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!craftingSettingsOpen);
                 case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
                 case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON, PortAVaultMenu.COMPACTING_TWO_BUTTON,
-                     PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON, PortAVaultMenu.PROCESSING_FUEL_BUTTON ->
+                     PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON, PortAVaultMenu.PROCESSING_FUEL_BUTTON, PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON,
+                     PortAVaultMenu.LOGISTICS_RECEIVE_BUTTON, PortAVaultMenu.LOGISTICS_AUTO_UNPACK_BUTTON, PortAVaultMenu.LOGISTICS_RECEIVE_WORN_BUTTON,
+                     PortAVaultMenu.LOGISTICS_WORN_AUTOMATION_BUTTON ->
                         this.playToggleSound(!this.footerToggled(panel, craftingButton));
                 default -> this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
             }
@@ -2786,11 +3819,13 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 this.clearArmed = true;
             } else if (this.minecraft.gameMode != null) {
                 this.clearArmed = false;
-                if (craftingButton == PortAVaultMenu.COMPACTING_CLEAR_BUTTON || craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON) {
+                if (craftingButton == PortAVaultMenu.COMPACTING_CLEAR_BUTTON || craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON
+                        || craftingButton == PortAVaultMenu.LOGISTICS_CLEAR_BUTTON && this.logisticsFilterPage) {
                     this.addingFilter = false;
                     this.editingFilter = -1;
                 }
-                final int sent = craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON && this.feedingPage ? PortAVaultMenu.FEEDING_CLEAR_BUTTON : craftingButton;
+                final int sent = craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON && this.feedingPage ? PortAVaultMenu.FEEDING_CLEAR_BUTTON
+                        : craftingButton == PortAVaultMenu.LOGISTICS_CLEAR_BUTTON && this.logisticsFilterPage ? PortAVaultMenu.LOGISTICS_FILTER_CLEAR_BUTTON : craftingButton;
                 this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, sent);
             }
             return true;
@@ -2894,6 +3929,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY) {
+        if (this.scrollRequest(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+        if (this.overRequestStock(mouseX, mouseY)) {
+            final int direction = (int) (Math.ceil(Math.abs(scrollY)) * -Math.signum(scrollY));
+            this.requestScroll.chase(Mth.clamp(Math.round(this.requestScroll.getChaseTarget() + direction), 0, this.maxRequestScroll()), 0.5, Chaser.EXP);
+            return true;
+        }
         if (this.overFilterBoard(mouseX, mouseY)) {
             final int direction = (int) (Math.ceil(Math.abs(scrollY)) * -Math.signum(scrollY));
             this.filterScroll.chase(Mth.clamp(Math.round(this.filterScroll.getChaseTarget() + direction), 0, this.maxFilterScroll(this.boardTarget())), 0.5, Chaser.EXP);

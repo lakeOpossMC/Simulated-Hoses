@@ -1,0 +1,8 @@
+{
+  "parent": "simulatedhoses:item/port_a_vault/port_a_vault_frog",
+  "textures": {
+    "1": "simulatedhoses:block/port_a_vault/dyed/port_a_vault_brown",
+    "2": "simulatedhoses:block/port_a_vault/dyed/port_a_frog_brown",
+    "particle": "simulatedhoses:block/port_a_vault/dyed/port_a_vault_brown"
+  }
+}

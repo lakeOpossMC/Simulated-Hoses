@@ -49,6 +49,7 @@ public final class WornVaults {
             if (worn.getItem() instanceof PortAVaultItem && VaultCompacting.compactedSinceSound(worn)) {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new PortAVaultPackets.PressSound(player.getX(), player.getY() + 1, player.getZ()));
             }
+            VaultLogistics.tickWorn(player, worn);
         }
         if (event.getServer().getTickCount() % VaultCompacting.PERIOD == 0) {
             for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {

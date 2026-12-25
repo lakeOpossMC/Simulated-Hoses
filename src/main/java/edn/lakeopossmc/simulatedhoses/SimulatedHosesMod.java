@@ -110,6 +110,21 @@ public class SimulatedHosesMod {
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(WornVaults::tick);
         NeoForge.EVENT_BUS.addListener(WornVaults::onStartTracking);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) -> {
+            if (event.getEntity() instanceof final net.minecraft.server.level.ServerPlayer player) {
+                edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics.interrupt(player);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> {
+            if (event.getEntity() instanceof final net.minecraft.server.level.ServerPlayer player) {
+                edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics.interrupt(player);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof final net.minecraft.server.level.ServerPlayer player) {
+                edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics.logout(player);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(PortAVaultItem::onEquipmentChange);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ConnectorMagnetizing::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onPlayerTick);

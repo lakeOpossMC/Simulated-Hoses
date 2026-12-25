@@ -10,6 +10,10 @@ import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
 import net.minecraft.client.renderer.item.ItemProperties;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
+import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultTooltip;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaultSlots;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
@@ -31,6 +35,7 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -48,8 +53,11 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultKeys;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultLayer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultRenderer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultUiState;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultDragClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultEquipClient;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogRendering;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultSelectClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.WornHatchClient;
 
@@ -66,6 +74,8 @@ public final class HoseClient {
 
     public static void init(final IEventBus modEventBus) {
         HosePartialModels.init();
+        VaultFrogRendering.init();
+        VaultLogistics.frogMuted = PortAVaultUiState::frogMuted;
         DyeFluidsClient.init(modEventBus);
         modEventBus.addListener(HoseClient::registerRenderers);
         modEventBus.addListener((RegisterMenuScreensEvent event) -> {
@@ -103,6 +113,9 @@ public final class HoseClient {
             PlantFoodClient.setRenderLayers();
             ItemProperties.register(HoseItems.PORT_A_VAULT.get(), SimulatedHosesMod.asResource("color"),
                     (stack, level, entity, seed) -> PortAVaultItem.color(stack).ordinal() / 100.0F);
+            ItemProperties.register(HoseItems.PORT_A_VAULT.get(), SimulatedHosesMod.asResource("frog"),
+                    (stack, level, entity, seed) -> VaultLogisticsUpgradeItem.installed(
+                            stack.getOrDefault(HoseDataComponents.VAULT_UPGRADES.get(), VaultUpgrades.EMPTY)) ? 1.0F : 0.0F);
             for (final Item clamp : List.of(HoseItems.CLAMP.get(), HoseItems.LARGE_CLAMP.get())) {
                 ItemProperties.register(clamp, SimulatedHosesMod.asResource("color"), (stack, level, entity, seed) -> ClampColors.modelIndex(ClampColors.of(stack)));
             }
@@ -150,7 +163,9 @@ public final class HoseClient {
             ClampStrain.clientReset();
             SelfAssemblyKeyClient.reset();
             WornVaults.clientReset();
+            VaultFrogClient.clientReset();
         });
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> VaultFrogClient.tick());
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
         NeoForge.EVENT_BUS.addListener(WornHatchClient::onClick);
         NeoForge.EVENT_BUS.addListener(VaultSelectClient::onScroll);

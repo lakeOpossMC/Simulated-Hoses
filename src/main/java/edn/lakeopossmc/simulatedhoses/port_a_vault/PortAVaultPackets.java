@@ -1,5 +1,7 @@
 package edn.lakeopossmc.simulatedhoses.port_a_vault;
 
+import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -37,6 +39,20 @@ public final class PortAVaultPackets {
                 .playToClient(PressSound.TYPE, PressSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultPressSound.play(packet))
                 .playToClient(FurnaceSound.TYPE, FurnaceSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFurnaceSound.play(packet))
                 .playToServer(Select.TYPE, Select.CODEC, PortAVaultPackets::onSelect)
+                .playToServer(FrogAddress.TYPE, FrogAddress.CODEC, PortAVaultPackets::onFrogAddress)
+                .playToClient(RequestStock.TYPE, RequestStock.CODEC, (packet, context) -> {
+                    if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+                        menu.receiveRequestStock(packet.status(), packet.stock());
+                    }
+                })
+                .playToServer(RequestOrder.TYPE, RequestOrder.CODEC, (packet, context) -> {
+                    if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+                        menu.requestPackages(packet.order());
+                    }
+                })
+                .playToClient(Refused.TYPE, Refused.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen.receive(packet))
+                .playToClient(WornLink.TYPE, WornLink.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
+                .playToClient(FrogSpit.TYPE, FrogSpit.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToServer(Equip.TYPE, Equip.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
                         PortAVaultBlock.tryEquip(player, packet.pos());
@@ -86,6 +102,98 @@ public final class PortAVaultPackets {
         if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
             menu.fillCutting(packet.recipe(), packet.max());
             menu.broadcastChanges();
+        }
+    }
+
+    private static void onFrogAddress(final FrogAddress packet, final IPayloadContext context) {
+        if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+            menu.setFrogAddress(packet.address(), packet.own());
+            menu.broadcastChanges();
+        }
+    }
+
+    public record RequestStock(int containerId, byte status, List<BigItemStack> stock) implements CustomPacketPayload {
+        public static final Type<RequestStock> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_request_stock"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestStock> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RequestStock::containerId,
+                ByteBufCodecs.BYTE, RequestStock::status,
+                BigItemStack.STREAM_CODEC.apply(ByteBufCodecs.list()), RequestStock::stock,
+                RequestStock::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record Refused(int containerId) implements CustomPacketPayload {
+        public static final Type<Refused> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_refused"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Refused> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Refused::containerId,
+                Refused::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record RequestOrder(int containerId, PackageOrderWithCrafts order) implements CustomPacketPayload {
+        public static final Type<RequestOrder> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_request_order"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestOrder> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RequestOrder::containerId,
+                PackageOrderWithCrafts.STREAM_CODEC, RequestOrder::order,
+                RequestOrder::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record FrogAddress(int containerId, String address, boolean own) implements CustomPacketPayload {
+        public static final Type<FrogAddress> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_frog_address"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FrogAddress> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FrogAddress::containerId,
+                ByteBufCodecs.stringUtf8(VaultLogisticsData.MAX_ADDRESS * 4), FrogAddress::address,
+                ByteBufCodecs.BOOL, FrogAddress::own,
+                FrogAddress::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record WornLink(int entityId, double x, double y, double z) implements CustomPacketPayload {
+        public static final Type<WornLink> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_worn_link"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WornLink> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, WornLink::entityId,
+                ByteBufCodecs.DOUBLE, WornLink::x,
+                ByteBufCodecs.DOUBLE, WornLink::y,
+                ByteBufCodecs.DOUBLE, WornLink::z,
+                WornLink::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record FrogSpit(int entityId, ItemStack box, double x, double y, double z, boolean catching) implements CustomPacketPayload {
+        public static final Type<FrogSpit> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_frog_spit"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FrogSpit> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FrogSpit::entityId,
+                ItemStack.STREAM_CODEC, FrogSpit::box,
+                ByteBufCodecs.DOUBLE, FrogSpit::x,
+                ByteBufCodecs.DOUBLE, FrogSpit::y,
+                ByteBufCodecs.DOUBLE, FrogSpit::z,
+                ByteBufCodecs.BOOL, FrogSpit::catching,
+                FrogSpit::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 

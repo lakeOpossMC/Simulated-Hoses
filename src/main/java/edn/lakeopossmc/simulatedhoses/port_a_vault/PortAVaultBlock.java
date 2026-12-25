@@ -4,6 +4,7 @@ import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.kinetics.base.HorizontalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
+import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
 import edn.lakeopossmc.simulatedhoses.compat.HoseDyeing;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
@@ -54,6 +55,7 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    public static final BooleanProperty FROG = BooleanProperty.create("frog");
     public static final EnumProperty<VaultDye> COLOR = EnumProperty.create("color", VaultDye.class);
 
     private static final VoxelShaper SHAPE = VoxelShaper.forHorizontal(Shapes.or(
@@ -65,16 +67,20 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
             Block.box(2.5, 3, 4.5, 3.5, 11, 11.5),
             Block.box(13, 6, 6.5, 14, 11, 9.5)
     ), Direction.NORTH);
+    private static final VoxelShaper FROG_SHAPE = VoxelShaper.forHorizontal(Shapes.or(
+            SHAPE.get(Direction.NORTH),
+            Block.box(4, 12, 4, 12, 18, 12)
+    ), Direction.NORTH);
 
     public PortAVaultBlock(final Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, false).setValue(POWERED, false).setValue(OPEN, false).setValue(COLOR, VaultDye.NONE));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, false).setValue(POWERED, false).setValue(OPEN, false).setValue(COLOR, VaultDye.NONE).setValue(FROG, false));
     }
 
     @Override
     protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(WATERLOGGED, POWERED, OPEN, COLOR);
+        builder.add(WATERLOGGED, POWERED, OPEN, COLOR, FROG);
     }
 
     //#region // --- KINETICS --- //
@@ -106,7 +112,9 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
         return this.defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection())
                 .setValue(WATERLOGGED, fluid.getType() == Fluids.WATER)
-                .setValue(POWERED, context.getLevel().hasNeighborSignal(context.getClickedPos()));
+                .setValue(POWERED, context.getLevel().hasNeighborSignal(context.getClickedPos()))
+                .setValue(FROG, VaultLogisticsUpgradeItem.installed(context.getItemInHand()
+                        .getOrDefault(HoseDataComponents.VAULT_UPGRADES.get(), VaultUpgrades.EMPTY)));
     }
 
     @Override
@@ -273,7 +281,7 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
     //#region // --- SHAPE --- //
     @Override
     protected VoxelShape getShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
-        return SHAPE.get(state.getValue(FACING));
+        return (state.getValue(FROG) ? FROG_SHAPE : SHAPE).get(state.getValue(FACING));
     }
 
     @Override

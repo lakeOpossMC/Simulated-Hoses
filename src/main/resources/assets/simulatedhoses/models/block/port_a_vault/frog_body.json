@@ -1,0 +1,132 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"render_type": "minecraft:cutout",
+	"textures": {
+		"2": "simulatedhoses:block/port_a_vault/port_a_frog",
+		"particle": "simulatedhoses:block/port_a_vault/port_a_frog"
+	},
+	"elements": [
+		{
+			"name": "vault",
+			"from": [10.9, 11.025, 8.9],
+			"to": [12.9, 13.025, 12.9],
+			"faces": {
+				"north": {"uv": [4.5, 6, 5.5, 7], "texture": "#2"},
+				"east": {"uv": [6, 4.5, 8, 5.5], "texture": "#2"},
+				"south": {"uv": [4.5, 4.5, 5.5, 5.5], "texture": "#2"},
+				"west": {"uv": [8.5, 4.5, 10.5, 5.5], "texture": "#2"},
+				"up": {"uv": [8, 7, 6, 6], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [2.5, 9.5, 0, 10.5], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [3.9, 11.025, 12.4],
+			"to": [11.9, 14.025, 12.4],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 0.025, 0]},
+			"faces": {
+				"south": {"uv": [6, 10, 10, 11.5], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [3.1, 11.025, 8.9],
+			"to": [5.1, 13.025, 12.9],
+			"faces": {
+				"north": {"uv": [5.5, 6, 4.5, 7], "texture": "#2"},
+				"east": {"uv": [10.5, 4.5, 8.5, 5.5], "texture": "#2"},
+				"south": {"uv": [5.5, 4.5, 4.5, 5.5], "texture": "#2"},
+				"west": {"uv": [8, 4.5, 6, 5.5], "texture": "#2"},
+				"up": {"uv": [8, 6, 6, 7], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [0, 9.5, 2.5, 10.5], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [4, 11, 4],
+			"to": [12, 15, 12],
+			"faces": {
+				"north": {"uv": [9, 2, 13, 4], "texture": "#2"},
+				"east": {"uv": [4.5, 2, 8.5, 4], "texture": "#2"},
+				"south": {"uv": [4, 2, 0, 4], "texture": "#2"},
+				"west": {"uv": [8.5, 2, 4.5, 4], "texture": "#2"},
+				"down": {"uv": [0, 16, 4, 11], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [11.1, 12.1, 3.5],
+			"to": [13.1, 15.1, 8.5],
+			"rotation": {"angle": -22.5, "axis": "z", "origin": [12.1, 13.6, 5.5]},
+			"faces": {
+				"north": {"uv": [6, 7.5, 7, 9], "texture": "#2"},
+				"east": {"uv": [8.5, 6, 11, 7.5], "texture": "#2"},
+				"south": {"uv": [4.5, 7.5, 5.5, 9], "texture": "#2"},
+				"west": {"uv": [8.5, 8, 11, 9.5], "texture": "#2"},
+				"up": {"uv": [5.5, 10.5, 3, 9.5], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [0, 9.5, 2.5, 10.5], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [11.5, 14, 5],
+			"to": [12.5, 17, 8],
+			"faces": {
+				"north": {"uv": [11.5, 4.5, 12, 6], "texture": "#2"},
+				"east": {"uv": [11.5, 4.5, 13, 6], "texture": "#2"},
+				"south": {"uv": [12.5, 4.5, 13, 6], "texture": "#2"},
+				"west": {"uv": [11.5, 6.5, 13, 8], "texture": "#2"},
+				"up": {"uv": [11.5, 4.5, 13, 5], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [11.5, 5.5, 13, 6], "rotation": 90, "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [3.5, 14, 5],
+			"to": [4.5, 17, 8],
+			"faces": {
+				"north": {"uv": [11.5, 4.5, 12, 6], "texture": "#2"},
+				"east": {"uv": [11.5, 6.5, 13, 8], "texture": "#2"},
+				"south": {"uv": [12.5, 4.5, 13, 6], "texture": "#2"},
+				"west": {"uv": [11.5, 4.5, 13, 6], "texture": "#2"},
+				"up": {"uv": [11.5, 4.5, 13, 5], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [11.5, 5.5, 13, 6], "rotation": 90, "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [2.9, 12.1, 3.5],
+			"to": [4.9, 15.1, 8.5],
+			"rotation": {"angle": 22.5, "axis": "z", "origin": [3.9, 13.6, 5.5]},
+			"faces": {
+				"north": {"uv": [7, 7.5, 6, 9], "texture": "#2"},
+				"east": {"uv": [11, 8, 8.5, 9.5], "texture": "#2"},
+				"south": {"uv": [5.5, 7.5, 4.5, 9], "texture": "#2"},
+				"west": {"uv": [8.5, 6, 11, 7.5], "texture": "#2"},
+				"up": {"uv": [5.5, 9.5, 3, 10.5], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [0, 9.5, 2.5, 10.5], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [4, 15, 6.5],
+			"to": [12, 13.1, 12],
+			"faces": {
+				"north": {"uv": [0, 13.5, 4, 14], "texture": "#2"},
+				"up": {"uv": [0, 13.5, 4, 16], "texture": "#2"}
+			}
+		},
+		{
+			"name": "vault",
+			"from": [4, 15, 4],
+			"to": [12, 11, 12],
+			"faces": {
+				"north": {"uv": [9, 4, 13, 2], "texture": "#2"},
+				"east": {"uv": [4.5, 4, 8.5, 2], "texture": "#2"},
+				"south": {"uv": [4, 4, 0, 2], "texture": "#2"},
+				"west": {"uv": [8.5, 4, 4.5, 2], "texture": "#2"}
+			}
+		}
+	]
+}
