@@ -1,0 +1,9 @@
+{
+  "entities": [
+    "player",
+    "armor_stand"
+  ],
+  "slots": [
+    "back"
+  ]
+}

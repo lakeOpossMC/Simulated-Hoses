@@ -7,6 +7,7 @@ import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultBlock;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultDye;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
 import net.createmod.catnip.render.CachedBuffers;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -109,6 +110,7 @@ public class PortAVaultLayer<T extends LivingEntity, M extends EntityModel<T>> e
         }
     }
 
+    // * Also used by the Curios and Accessories back slots
     public static void renderVault(final PoseStack ms, final MultiBufferSource buffer, final int light, final LivingEntity entity,
                                    final HumanoidModel<?> model, final ItemStack worn) {
         if (entity.getPose() == Pose.SLEEPING || straps == null) {
@@ -122,7 +124,7 @@ public class PortAVaultLayer<T extends LivingEntity, M extends EntityModel<T>> e
                 light, OverlayTexture.NO_OVERLAY);
 
         final BlockState state = HoseBlocks.PORT_A_VAULT.get().defaultBlockState().setValue(PortAVaultBlock.FACING, Direction.NORTH)
-                .setValue(PortAVaultBlock.COLOR, color);
+                .setValue(PortAVaultBlock.COLOR, color).setValue(PortAVaultBlock.OPEN, WornVaults.isOpen(entity.getId()));
         ms.pushPose();
         model.body.translateAndRotate(ms);
         ms.translate(0.5F, BLOCK_DROP, 0.0F);

@@ -1,6 +1,7 @@
 package edn.lakeopossmc.simulatedhoses;
 
 import edn.lakeopossmc.simulatedhoses.blocks.LinkFrequencyMenu;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
@@ -14,6 +15,9 @@ public final class HoseMenuTypes {
 
     public static final DeferredHolder<MenuType<?>, MenuType<LinkFrequencyMenu>> LINK_FREQUENCY =
             MENU_TYPES.register("link_frequency", () -> IMenuTypeExtension.create(LinkFrequencyMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<PortAVaultMenu>> PORT_A_VAULT =
+            MENU_TYPES.register("port_a_vault", () -> IMenuTypeExtension.create(PortAVaultMenu::new));
 
     private HoseMenuTypes() {
     }

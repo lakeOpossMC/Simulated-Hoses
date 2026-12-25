@@ -2,11 +2,16 @@ package edn.lakeopossmc.simulatedhoses;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
+import java.util.UUID;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -73,10 +78,46 @@ public final class HoseDataComponents {
                     builder -> builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultContents>> VAULT_CONTENTS =
+            COMPONENTS.registerComponentType(
+                    "vault_contents",
+                    builder -> builder.persistent(VaultContents.CODEC).networkSynchronized(VaultContents.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> VAULT_OWNER =
+            COMPONENTS.registerComponentType(
+                    "vault_owner",
+                    builder -> builder.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> VAULT_LOCKED =
+            COMPONENTS.registerComponentType(
+                    "vault_locked",
+                    builder -> builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultUpgrades>> VAULT_UPGRADES =
+            COMPONENTS.registerComponentType(
+                    "vault_upgrades",
+                    builder -> builder.persistent(VaultUpgrades.CODEC).networkSynchronized(VaultUpgrades.STREAM_CODEC)
+            );
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultSettings>> VAULT_SETTINGS =
             COMPONENTS.registerComponentType(
                     "vault_settings",
                     builder -> builder.persistent(VaultSettings.CODEC).networkSynchronized(VaultSettings.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> VAULT_CATEGORIES =
+            COMPONENTS.registerComponentType(
+                    "vault_categories",
+                    builder -> builder.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> VAULT_SELECTED =
+            COMPONENTS.registerComponentType(
+                    "vault_selected",
+                    builder -> builder.networkSynchronized(ByteBufCodecs.VAR_INT)
             );
 
     private HoseDataComponents() {

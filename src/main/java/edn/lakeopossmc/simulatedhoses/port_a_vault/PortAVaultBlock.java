@@ -1,5 +1,6 @@
 package edn.lakeopossmc.simulatedhoses.port_a_vault;
 
+import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.kinetics.base.HorizontalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
 import edn.lakeopossmc.simulatedhoses.HoseBlockEntities;
@@ -13,7 +14,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
@@ -37,6 +40,8 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -132,10 +137,13 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
     }
     //#endregion
 
-    //#region // --- DYEING & EQUIPPING --- //
+    //#region // --- DYEING & HATCH --- //
     @Override
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level, final BlockPos pos,
                                               final Player player, final InteractionHand hand, final BlockHitResult hit) {
+        if (onHatch(state, pos, hit) && !stack.isEmpty() && level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault && vault.isHatchOpen()) {
+            return this.useHatch(stack, level, pos, player);
+        }
         if (!HoseDyeing.isLoaded() || !(stack.getItem() instanceof final DyeItem dye)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
         }
@@ -156,23 +164,104 @@ public class PortAVaultBlock extends HorizontalKineticBlock implements IBE<PortA
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hit) {
         if (level.isClientSide) {
-            return player.isShiftKeyDown() && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() ? InteractionResult.SUCCESS : InteractionResult.PASS;
+            return InteractionResult.SUCCESS;
         }
-        if (player instanceof final ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault
-                && player.isShiftKeyDown() && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
-            this.equip(state, level, pos, serverPlayer, vault);
-            return InteractionResult.CONSUME;
+        if (player instanceof final ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault) {
+            if (player.isShiftKeyDown() && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+                this.equip(state, level, pos, serverPlayer, vault);
+                return InteractionResult.CONSUME;
+            }
+            if (!vault.mayOpen(player)) {
+                player.displayClientMessage(Component.translatable("simulatedhoses.gui.port_a_vault.locked_message"), true);
+                return InteractionResult.CONSUME;
+            }
+            serverPlayer.openMenu(vault, buffer -> PortAVaultMenu.writeOpening(buffer, vault, player));
         }
-        return InteractionResult.PASS;
+        return InteractionResult.CONSUME;
+    }
+
+    public static void tryEquip(final ServerPlayer player, final BlockPos pos) {
+        final Level level = player.level();
+        final BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof final PortAVaultBlock block) || !player.canInteractWithBlock(pos, 1.0)
+                || !player.getMainHandItem().isEmpty() || !player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                || !(level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault)) {
+            return;
+        }
+        block.equip(state, level, pos, player, vault);
     }
 
     private void equip(final BlockState state, final Level level, final BlockPos pos, final ServerPlayer player, final PortAVaultBlockEntity vault) {
+        if (vault.settings().ownerPickup() && !vault.mayAdministrate(player)) {
+            player.displayClientMessage(Component.translatable("simulatedhoses.gui.port_a_vault.pickup_denied"), true);
+            return;
+        }
         final ItemStack stack = new ItemStack(this);
         stack.applyComponents(vault.collectComponents());
         PortAVaultItem.withColor(stack, state.getValue(COLOR));
+        for (final ServerPlayer viewer : player.server.getPlayerList().getPlayers()) {
+            if (viewer.containerMenu instanceof final PortAVaultMenu menu && menu.isFor(vault)) {
+                viewer.closeContainer();
+            }
+        }
         level.setBlock(pos, state.getValue(WATERLOGGED) ? Fluids.WATER.defaultFluidState().createLegacyBlock() : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.gameEvent(player, GameEvent.BLOCK_DESTROY, pos);
         player.setItemSlot(EquipmentSlot.CHEST, stack);
+    }
+
+    private ItemInteractionResult useHatch(final ItemStack stack, final Level level, final BlockPos pos, final Player player) {
+        if (level.isClientSide || player instanceof FakePlayer) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        if (!(level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault)) {
+            return ItemInteractionResult.FAIL;
+        }
+        return switch (VaultHatch.deposit(player, stack, vault)) {
+            case PASS -> ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            case DEPOSITED -> {
+                vault.hatchUsed();
+                AllSoundEvents.ITEM_HATCH.playOnServer(level, pos);
+                yield ItemInteractionResult.SUCCESS;
+            }
+            default -> ItemInteractionResult.SUCCESS;
+        };
+    }
+
+    private static boolean onHatch(final BlockState state, final BlockPos pos, final BlockHitResult hit) {
+        final Vec3 local = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
+        final double x;
+        final double z;
+        switch (state.getValue(FACING)) {
+            case EAST -> {
+                x = local.z;
+                z = 1 - local.x;
+            }
+            case SOUTH -> {
+                x = 1 - local.x;
+                z = 1 - local.z;
+            }
+            case WEST -> {
+                x = 1 - local.z;
+                z = local.x;
+            }
+            default -> {
+                x = local.x;
+                z = local.z;
+            }
+        }
+        final double px = x * 16;
+        final double py = local.y * 16;
+        final double pz = z * 16;
+        return px <= 3.51 && py >= 2.99 && py <= 11.01 && pz >= 4.49 && pz <= 11.51;
+    }
+
+    @Override
+    public void setPlacedBy(final Level level, final BlockPos pos, final BlockState state, @Nullable final LivingEntity placer, final ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && placer instanceof final Player player && level.getBlockEntity(pos) instanceof final PortAVaultBlockEntity vault
+                && vault.owner() == null) {
+            vault.setOwner(player.getUUID());
+        }
     }
 
     @Override

@@ -1,0 +1,539 @@
+package edn.lakeopossmc.simulatedhoses.port_a_vault;
+
+import com.simibubi.create.AllSoundEvents;
+import edn.lakeopossmc.simulatedhoses.HoseItems;
+import edn.lakeopossmc.simulatedhoses.HoseMenuTypes;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import com.simibubi.create.content.logistics.filter.FilterItem;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// --- PORT-A-VAULT MENU --- //
+public class PortAVaultMenu extends AbstractContainerMenu {
+    public static final int WINDOW_WIDTH = 226;
+    public static final int HEADER_HEIGHT = 36;
+    public static final int ROW_HEIGHT = 20;
+    public static final int VISIBLE_ROWS = 4;
+    public static final int FOOTER_HEIGHT = 40;
+    public static final int INVENTORY_Y = HEADER_HEIGHT + VISIBLE_ROWS * ROW_HEIGHT + FOOTER_HEIGHT + 4;
+    private static final int INVENTORY_X = (WINDOW_WIDTH - 176) / 2 + 8;
+    private static final int PLAYER_SLOTS = 36;
+    public static final int[] UPGRADE_X = {121, 143, 165, 186};
+    public static final int UPGRADE_Y = 130;
+
+    private final Player player;
+    @Nullable
+    private final VaultAccess access;
+    private VaultContents contents;
+    private int capacity;
+    private boolean locked;
+    private final boolean admin;
+    private final DataSlot upgradesOn;
+    private final DataSlot settings;
+    private final DataSlot appearance;
+    public static final int SETTINGS_BUTTON = VaultUpgrades.SLOTS;
+    private static final int GLINT_BIT = 1 << 8;
+    public static final int CATEGORIES_PANEL_RIGHT = 11;
+    public static final int CATEGORIES_PANEL_Y = 20;
+    public static final int CATEGORIES_WIDTH = 132;
+    public static final int CATEGORY_SLOT_X = CATEGORIES_PANEL_RIGHT - CATEGORIES_WIDTH + 57;
+    public static final int CATEGORY_SLOT_Y = CATEGORIES_PANEL_Y + 28;
+    public static final int CATEGORY_SLOT = PLAYER_SLOTS + VaultUpgrades.SLOTS;
+    public static final int MAX_CATEGORIES = 32;
+    public static final int MAX_CATEGORY_NAME = 28;
+    public static final int NOT_EDITING = -2;
+    public static final int NEW_CATEGORY = -1;
+    private List<ItemStack> categories;
+    private int editingCategory = NOT_EDITING;
+    private final SimpleContainer categoryEdit = new SimpleContainer(1);
+
+    // * Client side, opened by the server
+    public PortAVaultMenu(final int id, final Inventory inventory, final RegistryFriendlyByteBuf extraData) {
+        this(id, inventory, null, VaultContents.STREAM_CODEC.decode(extraData), extraData.readVarInt(), extraData.readBoolean(), extraData.readBoolean(),
+                ItemStack.OPTIONAL_LIST_STREAM_CODEC.decode(extraData));
+    }
+
+    // * Server side
+    public PortAVaultMenu(final int id, final Inventory inventory, final VaultAccess access) {
+        this(id, inventory, access, access.vaultStorage().toContents(), access.vaultStorage().capacity(), access.isLocked(), access.mayAdministrate(inventory.player),
+                access.categories());
+        if (!this.othersViewing()) {
+            this.playSound(SoundEvents.IRON_TRAPDOOR_OPEN);
+        }
+        if (access instanceof VaultAccess.Worn) {
+            WornVaults.guiOpened(this.player);
+        }
+    }
+
+    @Override
+    public void removed(final Player player) {
+        this.finishEditing(null);
+        if (this.access instanceof final VaultAccess.Worn worn && !player.level().isClientSide()) {
+            VaultAccess.Worn.closed(worn);
+        }
+        super.removed(player);
+        if (this.access != null && !this.othersViewing()) {
+            this.playSound(SoundEvents.IRON_TRAPDOOR_CLOSE);
+        }
+        if (this.access instanceof VaultAccess.Worn) {
+            WornVaults.guiClosed(this.player);
+        }
+    }
+
+    private boolean othersViewing() {
+        if (this.player.getServer() == null) {
+            return false;
+        }
+        for (final ServerPlayer other : this.player.getServer().getPlayerList().getPlayers()) {
+            if (other.containerMenu != this && other.containerMenu instanceof final PortAVaultMenu menu && menu.isFor(this.access)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void playSound(final SoundEvent trapdoor) {
+        final Vec3 at = this.access instanceof final PortAVaultBlockEntity vault ? Vec3.atCenterOf(vault.getBlockPos()) : this.player.position();
+        AllSoundEvents.PACKAGER.play(this.player.level(), null, at, 2.0F, 1.0F);
+        this.player.level().playSound(null, at.x, at.y, at.z, trapdoor, SoundSource.BLOCKS, 0.6F, 0.75F);
+    }
+
+    private PortAVaultMenu(final int id, final Inventory inventory, @Nullable final VaultAccess access, final VaultContents contents, final int capacity,
+                           final boolean locked, final boolean admin, final List<ItemStack> categories) {
+        super(HoseMenuTypes.PORT_A_VAULT.get(), id);
+        this.player = inventory.player;
+        this.access = access;
+        if (access instanceof final VaultAccess.Worn worn && !inventory.player.level().isClientSide()) {
+            VaultAccess.Worn.opened(worn);
+        }
+        this.contents = contents;
+        this.capacity = capacity;
+        this.locked = locked;
+        this.admin = admin;
+        this.categories = List.copyOf(categories);
+        final int slotsY = INVENTORY_Y + 18;
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                this.addSlot(new Slot(inventory, col + row * 9 + 9, INVENTORY_X + col * 18, slotsY + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            this.addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, slotsY + 58));
+        }
+        final Container upgrades = access != null ? new VaultUpgradeContainer(access) : new SimpleContainer(VaultUpgrades.SLOTS);
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            this.addSlot(new VaultUpgradeContainer.UpgradeSlot(upgrades, i, UPGRADE_X[i], UPGRADE_Y));
+        }
+        this.addSlot(new CategorySlot());
+        this.settings = this.addDataSlot(new DataSlot() {
+            private int value = VaultSettings.DEFAULT.pack();
+
+            @Override
+            public int get() {
+                return access != null ? access.settings().pack() : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+        this.appearance = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? access.color().ordinal() | (access.isEnchanted() ? GLINT_BIT : 0) : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+        this.upgradesOn = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? access.upgrades().enabled() : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+    }
+
+    //#region // --- UPGRADES --- //
+    public ItemStack upgrade(final int slot) {
+        return this.slots.get(PLAYER_SLOTS + slot).getItem();
+    }
+
+    public boolean isUpgradeOn(final int slot) {
+        return (this.upgradesOn.get() & (1 << slot)) != 0;
+    }
+
+    public boolean showsTab(final int slot) {
+        return this.isUpgradeOn(slot) && this.upgrade(slot).getItem() instanceof final VaultUpgradeItem upgrade && upgrade.hasTab();
+    }
+
+    public ItemStack appearance() {
+        final int bits = this.appearance.get();
+        final VaultDye[] colors = VaultDye.values();
+        final ItemStack stack = PortAVaultItem.withColor(new ItemStack(HoseItems.PORT_A_VAULT.get()), colors[Math.min(bits & 0xFF, colors.length - 1)]);
+        if ((bits & GLINT_BIT) != 0) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        return stack;
+    }
+
+    public VaultSettings settings() {
+        return VaultSettings.unpack(this.settings.get());
+    }
+
+    public static int settingButton(final VaultSettings.Entry entry, final boolean backwards) {
+        return SETTINGS_BUTTON + entry.ordinal() * 2 + (backwards ? 1 : 0);
+    }
+
+    @Override
+    public boolean clickMenuButton(final Player player, final int id) {
+        final int setting = (id - SETTINGS_BUTTON) / 2;
+        if (this.access != null && id >= SETTINGS_BUTTON && setting < VaultSettings.Entry.values().length) {
+            if (!this.access.mayAdministrate(player)) {
+                return false;
+            }
+            this.access.setSettings(this.access.settings().changed(VaultSettings.Entry.values()[setting], (id - SETTINGS_BUTTON) % 2 == 1));
+            this.access.vaultChanged();
+            return true;
+        }
+        if (this.access == null || id < 0 || id >= VaultUpgrades.SLOTS) {
+            return false;
+        }
+        this.access.setUpgrades(this.access.upgrades().toggled(id));
+        this.access.vaultChanged();
+        return true;
+    }
+    //#endregion
+
+    public static void writeOpening(final RegistryFriendlyByteBuf buffer, final VaultAccess access, final Player player) {
+        VaultContents.STREAM_CODEC.encode(buffer, access.vaultStorage().toContents());
+        buffer.writeVarInt(access.vaultStorage().capacity());
+        buffer.writeBoolean(access.isLocked());
+        buffer.writeBoolean(access.mayAdministrate(player));
+        ItemStack.OPTIONAL_LIST_STREAM_CODEC.encode(buffer, access.categories());
+    }
+
+    public VaultContents contents() {
+        return this.contents;
+    }
+
+    public int capacity() {
+        return this.capacity;
+    }
+
+    public boolean isLocked() {
+        return this.locked;
+    }
+
+    public boolean isAdmin() {
+        return this.admin;
+    }
+
+    public void receive(final VaultContents contents, final int capacity, final boolean locked, final List<ItemStack> categories) {
+        this.contents = contents;
+        this.capacity = capacity;
+        this.locked = locked;
+        this.categories = List.copyOf(categories);
+    }
+
+    //#region // --- CATEGORIES, EDITED LIKE THE STOCK KEEPER'S --- //
+    public List<ItemStack> categories() {
+        return this.categories;
+    }
+
+    public int editingCategory() {
+        return this.editingCategory;
+    }
+
+    public boolean isEditingCategory() {
+        return this.editingCategory != NOT_EDITING;
+    }
+
+    public enum CategoryAction {
+        EDIT, CONFIRM, DELETE, MOVE_UP, MOVE_DOWN
+    }
+
+    public void handleCategory(final CategoryAction action, final int index, final boolean toEnd, final String name) {
+        if (!this.admin) {
+            return;
+        }
+        final List<ItemStack> list = new ArrayList<>(this.access != null ? this.access.categories() : this.categories);
+        final boolean valid = index >= 0 && index < list.size();
+        switch (action) {
+            case EDIT -> {
+                if (this.isEditingCategory() || index != NEW_CATEGORY && !valid || index == NEW_CATEGORY && list.size() >= MAX_CATEGORIES) {
+                    return;
+                }
+                this.editingCategory = index;
+                if (valid) {
+                    this.categoryEdit.setItem(0, list.remove(index));
+                }
+            }
+            case CONFIRM -> {
+                this.finishEditing(name);
+                return;
+            }
+            case DELETE -> {
+                if (this.isEditingCategory() || !valid) {
+                    return;
+                }
+                final ItemStack filter = list.remove(index);
+                if (this.access != null) {
+                    this.player.getInventory().placeItemBackInInventory(filter);
+                }
+            }
+            case MOVE_UP, MOVE_DOWN -> {
+                if (this.isEditingCategory() || !valid) {
+                    return;
+                }
+                final ItemStack moved = list.remove(index);
+                final int target = action == CategoryAction.MOVE_UP ? (toEnd ? 0 : Math.max(0, index - 1))
+                        : (toEnd ? list.size() : Math.min(list.size(), index + 1));
+                list.add(target, moved);
+            }
+        }
+        this.storeCategories(list);
+    }
+
+    private void finishEditing(@Nullable final String name) {
+        if (!this.isEditingCategory()) {
+            return;
+        }
+        final ItemStack filter = this.categoryEdit.removeItemNoUpdate(0);
+        if (this.access != null && !this.access.canAccess(this.player)) {
+            this.editingCategory = NOT_EDITING;
+            if (!filter.isEmpty()) {
+                this.player.getInventory().placeItemBackInInventory(filter);
+            }
+            return;
+        }
+        final List<ItemStack> list = new ArrayList<>(this.access != null ? this.access.categories() : this.categories);
+        if (!filter.isEmpty()) {
+            if (name != null) {
+                final String trimmed = name.strip();
+                if (trimmed.isEmpty()) {
+                    filter.remove(DataComponents.CUSTOM_NAME);
+                } else {
+                    filter.set(DataComponents.CUSTOM_NAME, Component.literal(trimmed.substring(0, Math.min(trimmed.length(), MAX_CATEGORY_NAME))));
+                }
+            }
+            list.add(this.editingCategory == NEW_CATEGORY ? list.size() : Math.min(this.editingCategory, list.size()), filter);
+        }
+        this.editingCategory = NOT_EDITING;
+        this.storeCategories(list);
+    }
+
+    private void storeCategories(final List<ItemStack> list) {
+        if (this.access != null) {
+            this.access.setCategories(list);
+            this.access.vaultChanged();
+        } else {
+            this.categories = List.copyOf(list);
+        }
+    }
+
+    private class CategorySlot extends Slot {
+        CategorySlot() {
+            super(PortAVaultMenu.this.categoryEdit, 0, CATEGORY_SLOT_X, CATEGORY_SLOT_Y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.isEditingCategory();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return PortAVaultMenu.this.isEditingCategory() && stack.getItem() instanceof FilterItem;
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.isEditingCategory();
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+    }
+    //#endregion
+
+    //#region // --- CLICKS FROM THE SCREEN --- //
+    public enum Action {
+        TAKE, TAKE_HALF, TAKE_TO_INVENTORY, INSERT_ALL, INSERT_ONE, TOGGLE_LOCK, SCROLL_OUT_ONE, SCROLL_OUT_TEN, SCROLL_IN_ONE, SCROLL_IN_TEN
+    }
+
+    public void handle(final ItemStack item, final Action action) {
+        if (this.access == null) {
+            return;
+        }
+        final VaultStorage storage = this.access.vaultStorage();
+        final ItemStack carried = this.getCarried();
+        switch (action) {
+            case TAKE, TAKE_HALF -> {
+                if (!carried.isEmpty() && !ItemStack.isSameItemSameComponents(carried, item)) {
+                    this.insertCarried(storage, action == Action.TAKE ? carried.getCount() : 1);
+                    break;
+                }
+                final int max = item.getMaxStackSize();
+                final int available = Math.min(max, storage.countOf(item));
+                final int wanted = action == Action.TAKE ? available : (available + 1) / 2;
+                final int room = max - carried.getCount();
+                final ItemStack taken = storage.extract(item, Math.min(wanted, room), false);
+                if (!taken.isEmpty()) {
+                    this.setCarried(carried.isEmpty() ? taken : carried.copyWithCount(carried.getCount() + taken.getCount()));
+                }
+            }
+            case TAKE_TO_INVENTORY -> {
+                final ItemStack taken = storage.extract(item, Math.min(item.getMaxStackSize(), storage.countOf(item)), false);
+                if (!taken.isEmpty()) {
+                    this.player.getInventory().add(taken);
+                    if (!taken.isEmpty()) {
+                        storage.insert(taken, taken.getCount(), false);
+                    }
+                }
+            }
+            case SCROLL_OUT_ONE, SCROLL_OUT_TEN -> {
+                final ItemStack taken = storage.extract(item, Math.min(action == Action.SCROLL_OUT_TEN ? 10 : 1, storage.countOf(item)), false);
+                if (!taken.isEmpty()) {
+                    this.player.getInventory().add(taken);
+                    if (!taken.isEmpty()) {
+                        storage.insert(taken, taken.getCount(), false);
+                    }
+                }
+            }
+            case SCROLL_IN_ONE, SCROLL_IN_TEN -> {
+                int left = action == Action.SCROLL_IN_TEN ? 10 : 1;
+                final Inventory inventory = this.player.getInventory();
+                for (int slot = Inventory.INVENTORY_SIZE - 1; slot >= 0 && left > 0; slot--) {
+                    final ItemStack stack = inventory.getItem(slot);
+                    if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, item)) {
+                        continue;
+                    }
+                    final int inserted = storage.insert(stack, Math.min(left, stack.getCount()), false);
+                    if (inserted <= 0) {
+                        break;
+                    }
+                    stack.shrink(inserted);
+                    left -= inserted;
+                }
+            }
+            case INSERT_ALL -> this.insertCarried(storage, carried.getCount());
+            case INSERT_ONE -> this.insertCarried(storage, 1);
+            case TOGGLE_LOCK -> {
+                if (this.access.mayAdministrate(this.player)) {
+                    if (this.access.owner() == null) {
+                        this.access.setOwner(this.player.getUUID());
+                    }
+                    this.access.setLocked(!this.access.isLocked());
+                }
+            }
+        }
+        this.access.vaultChanged();
+        this.broadcastChanges();
+    }
+
+    private void insertCarried(final VaultStorage storage, final int amount) {
+        final ItemStack carried = this.getCarried();
+        final int inserted = storage.insert(carried, Math.min(amount, carried.getCount()), false);
+        if (inserted > 0) {
+            this.setCarried(carried.copyWithCount(carried.getCount() - inserted));
+        }
+    }
+    //#endregion
+
+    @Override
+    public ItemStack quickMoveStack(final Player player, final int index) {
+        if (this.access == null || index < 0 || index >= this.slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        final Slot slot = this.slots.get(index);
+        final ItemStack stack = slot.getItem();
+        if (index == CATEGORY_SLOT && !this.isEditingCategory()) {
+            return ItemStack.EMPTY;
+        }
+        if (index >= PLAYER_SLOTS) {
+            if (this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
+                slot.set(stack);
+            }
+            return ItemStack.EMPTY;
+        }
+        if (this.isEditingCategory() && stack.getItem() instanceof FilterItem && this.moveItemStackTo(stack, CATEGORY_SLOT, CATEGORY_SLOT + 1, false)) {
+            slot.setChanged();
+            return ItemStack.EMPTY;
+        }
+        if (stack.getItem() instanceof VaultUpgradeItem && this.moveItemStackTo(stack, PLAYER_SLOTS, PLAYER_SLOTS + VaultUpgrades.SLOTS, false)) {
+            slot.setChanged();
+            return ItemStack.EMPTY;
+        }
+        final int inserted = this.access.vaultStorage().insert(stack, stack.getCount(), false);
+        if (inserted > 0) {
+            slot.set(stack.copyWithCount(stack.getCount() - inserted));
+            this.access.vaultChanged();
+        }
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (this.access != null && this.player instanceof final ServerPlayer serverPlayer) {
+            final VaultContents current = this.access.vaultStorage().toContents();
+            final int capacity = this.access.vaultStorage().capacity();
+            final boolean locked = this.access.isLocked();
+            final List<ItemStack> categories = this.access.categories();
+            if (!current.equals(this.contents) || capacity != this.capacity || locked != this.locked || !ItemStack.listMatches(categories, this.categories)) {
+                this.contents = current;
+                this.capacity = capacity;
+                this.locked = locked;
+                this.categories = List.copyOf(categories);
+                PacketDistributor.sendToPlayer(serverPlayer, new PortAVaultPackets.Contents(this.containerId, current, capacity, locked, this.categories));
+            }
+        }
+    }
+
+    @Nullable
+    public VaultAccess access() {
+        return this.access;
+    }
+
+    public boolean isFor(@Nullable final VaultAccess access) {
+        return this.access != null && access != null && this.access.vaultKey() == access.vaultKey();
+    }
+
+    @Override
+    public boolean stillValid(final Player player) {
+        return this.access == null || this.access.canAccess(player);
+    }
+}

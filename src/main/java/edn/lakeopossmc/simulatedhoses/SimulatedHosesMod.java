@@ -6,6 +6,9 @@ import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import dev.ryanhcode.sable.platform.SableEventPlatform;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaultSlots;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
 import edn.lakeopossmc.simulatedhoses.auger.AugerStress;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerBreakPacket;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerPacket;
@@ -88,6 +91,7 @@ public class SimulatedHosesMod {
         modEventBus.addListener(BacktankFeed::registerPacket);
         modEventBus.addListener(FlexibleAugerPacket::register);
         modEventBus.addListener(FlexibleAugerBreakPacket::register);
+        modEventBus.addListener(PortAVaultPackets::register);
         modEventBus.addListener(FluidBacktanks::fillCreativeBacktanks);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> HoseGrabHandler.serverTick());
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> LineGrabHandler.serverTick());
@@ -104,6 +108,8 @@ public class SimulatedHosesMod {
         NeoForge.EVENT_BUS.addListener(PlantFoodCoating::onStartTracking);
         NeoForge.EVENT_BUS.addListener(HoseCarryPose::onLogin);
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(WornVaults::tick);
+        NeoForge.EVENT_BUS.addListener(WornVaults::onStartTracking);
         NeoForge.EVENT_BUS.addListener(PortAVaultItem::onEquipmentChange);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ConnectorMagnetizing::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onPlayerTick);
@@ -140,6 +146,7 @@ public class SimulatedHosesMod {
             TooltipModifier.REGISTRY.register(HoseItems.FLEXIBLE_AUGER_PORT.get(), TooltipModifier.mapNull(KineticStats.create(HoseItems.FLEXIBLE_AUGER_PORT.get())));
             TooltipModifier.REGISTRY.register(HoseItems.FLEXIBLE_AUGER_REAR_PORT.get(), TooltipModifier.mapNull(KineticStats.create(HoseItems.FLEXIBLE_AUGER_REAR_PORT.get())));
             HoseSimulatedTab.register();
+            WornVaultSlots.register();
         });
     }
 

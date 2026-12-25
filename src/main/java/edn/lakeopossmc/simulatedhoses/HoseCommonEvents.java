@@ -37,6 +37,8 @@ public final class HoseCommonEvents {
                 (be, side) -> be.getSideHandler(side));
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HoseBlockEntities.FUNNEL_ATTACHMENT.get(),
                 (be, side) -> be.getHandler(side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HoseBlockEntities.PORT_A_VAULT.get(),
+                (be, side) -> be.itemHandler());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, HoseBlockEntities.PRESSURE_NOZZLE.get(),
                 (be, side) -> be.getIntake(side));
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack),

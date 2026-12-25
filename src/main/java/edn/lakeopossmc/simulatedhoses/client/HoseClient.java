@@ -10,6 +10,11 @@ import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
 import net.minecraft.client.renderer.item.ItemProperties;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultTooltip;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaultSlots;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
+import edn.lakeopossmc.simulatedhoses.compat.accessories.AccessoriesVaultRenderer;
+import edn.lakeopossmc.simulatedhoses.compat.curios.CuriosVaultRenderer;
 import net.minecraft.world.item.Item;
 import edn.lakeopossmc.simulatedhoses.backtank.StowedSoakers;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodCoating;
@@ -23,6 +28,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -37,8 +43,15 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.ClientVaultTooltip;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultKeys;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultLayer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultRenderer;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultDragClient;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultEquipClient;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultSelectClient;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.WornHatchClient;
 
 // --- CLIENT SETUP --- //
 // * Only ever touched on the client, keeps render classes off dedicated servers
@@ -57,7 +70,11 @@ public final class HoseClient {
         modEventBus.addListener(HoseClient::registerRenderers);
         modEventBus.addListener((RegisterMenuScreensEvent event) -> {
             event.register(HoseMenuTypes.LINK_FREQUENCY.get(), LinkFrequencyScreen::new);
+            event.register(HoseMenuTypes.PORT_A_VAULT.get(), PortAVaultScreen::new);
         });
+        modEventBus.addListener(PortAVaultKeys::register);
+        modEventBus.addListener((RegisterClientTooltipComponentFactoriesEvent event) -> event.register(VaultTooltip.class, ClientVaultTooltip::new));
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PortAVaultKeys.tick());
         // * The sprites registered here only serve /particle
         modEventBus.addListener((RegisterParticleProvidersEvent event) -> {
             event.registerSpriteSet(HoseParticles.FLUID_SPRAY.get(), FluidSprayParticle::provider);
@@ -94,6 +111,12 @@ public final class HoseClient {
             SimClickInteractions.register(grab);
             // * Or anywhere along a hose or flexible auger
             SimClickInteractions.register(new LineGrabClientHandler());
+            if (WornVaultSlots.CURIOS) {
+                CuriosVaultRenderer.register();
+            }
+            if (WornVaultSlots.ACCESSORIES) {
+                AccessoriesVaultRenderer.register();
+            }
         }));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> HoseCouplerClientHandler.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClampStrain.tick());
@@ -126,8 +149,16 @@ public final class HoseClient {
             LargeClampRenderer.clientReset();
             ClampStrain.clientReset();
             SelfAssemblyKeyClient.reset();
+            WornVaults.clientReset();
         });
         NeoForge.EVENT_BUS.addListener(HoseClient::onClickInput);
+        NeoForge.EVENT_BUS.addListener(WornHatchClient::onClick);
+        NeoForge.EVENT_BUS.addListener(VaultSelectClient::onScroll);
+        NeoForge.EVENT_BUS.addListener(VaultSelectClient::onRender);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, VaultDragClient::onPress);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, VaultDragClient::onDrag);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, VaultDragClient::onRelease);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, VaultEquipClient::onClick);
         FlexibleAugerClientHandler.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(BacktankFeedClient::onScroll);
         NeoForge.EVENT_BUS.addListener(BacktankFeedClient::onScreenScroll);

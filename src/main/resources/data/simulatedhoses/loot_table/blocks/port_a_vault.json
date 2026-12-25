@@ -20,7 +20,13 @@
               "source": "block_entity",
               "include": [
                 "simulatedhoses:vault_charge",
-                "simulatedhoses:vault_settings"
+                "simulatedhoses:vault_contents",
+                "simulatedhoses:vault_owner",
+                "simulatedhoses:vault_locked",
+                "minecraft:enchantments",
+                "simulatedhoses:vault_upgrades",
+                "simulatedhoses:vault_settings",
+                "simulatedhoses:vault_categories"
               ]
             }
           ]
