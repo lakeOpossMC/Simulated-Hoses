@@ -19,6 +19,10 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCompactingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCompactingUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessing;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
+import net.minecraft.world.level.block.state.BlockState;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -31,6 +35,10 @@ import net.createmod.catnip.animation.AnimationTickHolder;
 import net.createmod.catnip.gui.ILightingSettings;
 import net.createmod.catnip.gui.element.GuiGameElement;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
@@ -190,13 +198,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Line> cachedLines = List.of();
 
     private enum SideTab {
-        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING
+        SETTINGS, CATEGORIES, CRAFTING, CUTTING, COMPACTING, PROCESSING
     }
 
     private static final SideTab[] LEFT_TABS = {SideTab.SETTINGS, SideTab.CATEGORIES};
     private final LerpedFloat craftingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat cuttingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat compactingSlide = LerpedFloat.linear().startWithValue(0);
+    private final LerpedFloat processingSlide = LerpedFloat.linear().startWithValue(0);
     private final LerpedFloat filterScroll = LerpedFloat.linear().startWithValue(0);
     private boolean draggingFilterScroll;
     private float pressStart = -PRESS_CYCLE;
@@ -205,8 +214,14 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private int seenCompactions = -1;
     private boolean strokeQueued;
     private int seenCuts = -1;
+    @Nullable
+    private VaultProcessingData seenProcessing;
+    private long processingSeenAt;
+    private ItemStack stationFor = ItemStack.EMPTY;
+    private Block station = Blocks.FURNACE;
     private boolean addingFilter;
     private int editingFilter = -1;
+    private boolean feedingPage;
     private static final ResourceLocation CUTTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_cutting.png");
     private static final int CUT_RECIPES_X = 33;
     private static final int CUT_RECIPES_Y = 20;
@@ -249,6 +264,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             .secondLightRotation(-20.0f, -50.0f)
             .build();
     private static final int[] CUTTING_BUTTON_X = {35, 53, 71};
+    private static final float STATION_TURN = 112.5F;
     private static final int CRAFTING_BUTTON_Y = 85;
     private static final int CRAFTING_SETTINGS_X = 8;
     private static final int CRAFTING_SETTINGS_TOGGLE = -10;
@@ -279,6 +295,23 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int[] COMPACTING_BUTTONS = {PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_TWO_BUTTON,
             PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON, PortAVaultMenu.COMPACTING_AUTO_BUTTON};
     private static final int[] COMPACTING_BUTTON_X = {51, 69, 87, 105};
+    private static final ResourceLocation PROCESSING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_processing.png");
+    private static final Icon PROCESSING_INSERT_ICON = new Icon(PROCESSING_TEXTURE, 50, 162, 11, 12, 4, 3);
+    private static final Icon PROCESSING_PERIODIC_ICON = new Icon(PROCESSING_TEXTURE, 66, 162, 13, 12, 3, 3);
+    private static final Icon PROCESSING_OFF_ICON = new Icon(PROCESSING_TEXTURE, 82, 162, 13, 12, 3, 3);
+    private static final Icon FUEL_ICON = new Icon(PROCESSING_TEXTURE, 99, 163, 10, 10, 4, 4);
+    private static final int[] PROCESSING_BUTTONS = {PortAVaultMenu.PROCESSING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_AUTO_BUTTON, PortAVaultMenu.PROCESSING_FUEL_BUTTON};
+    private static final int FLAME_X = 79;
+    private static final int FLAME_Y = 41;
+    private static final int FLAME_SIZE = 12;
+    private static final int FLAME_U = 18;
+    private static final int FLAME_V = 162;
+    private static final int ARROW_X = 94;
+    private static final int ARROW_Y = 42;
+    private static final int ARROW_WIDTH = 10;
+    private static final int ARROW_HEIGHT = 10;
+    private static final int ARROW_U = 35;
+    private static final int ARROW_V = 163;
     private static final int COMPACT_NOW_X = 93;
     private static final int COMPACT_NOW_Y = 55;
     private static final float PRESS_X = 101.8F - 0.6533F * MODEL_SCALE;
@@ -294,6 +327,21 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int MUTE_V = 212;
     private static final int SAW_MUTE_X = 111;
     private static final int SAW_MUTE_Y = 66;
+    private static final int FURNACE_MUTE_X = 118;
+    private static final int FURNACE_MUTE_Y = 67;
+    private static final int FEED_X = 117;
+    private static final int FEED_Y = 17;
+    private static final int FEED_SIZE = 11;
+    private static final int FEED_ON_U = 114;
+    private static final int FEED_OFF_U = 125;
+    private static final int FEED_V = 162;
+    private static final int PAGE_X = 61;
+    private static final int PAGE_Y = 71;
+    private static final int PAGE_WIDTH = 9;
+    private static final int PAGE_HEIGHT = 7;
+    private static final int PAGE_U = 127;
+    private static final int PAGE_V = 145;
+    private static final int PAGE_HOVER_V = 153;
     private static final int FILTER_TAG_X = 6;
     private static final int FILTER_TAG_U = 146;
     private static final int FILTER_TAG_V = 18;
@@ -391,6 +439,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.openRightTab = null;
         }
         this.menu.setCompactingVisible(this.compactingShown());
+        if (this.openRightTab == SideTab.PROCESSING && !this.menu.processingOn()) {
+            this.processingSlide.chase(0, 0.4, Chaser.EXP);
+            this.openRightTab = null;
+        }
+        this.menu.setProcessingVisible(this.processingShown());
         this.categoryScroll.tickChaser();
         if (this.categoryName != null) {
             this.categoryName.setEditable(this.categoriesShown());
@@ -573,6 +626,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.renderCrafting(graphics, partialTicks, mouseX, mouseY);
         this.renderCutting(graphics, partialTicks, mouseX, mouseY);
         this.renderCompacting(graphics, partialTicks, mouseX, mouseY);
+        this.renderProcessing(graphics, partialTicks, mouseX, mouseY);
         graphics.blit(TEXTURE, x + PANEL_X, y, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
         for (final SideTab tab : LEFT_TABS) {
             graphics.blit(TEXTURE, x + LEFT_TAB_X, y + this.leftTabY(tab), SETTINGS_TAB_U, this.overLeftTab(tab, mouseX, mouseY) ? TAB_HOVER_V : TAB_V,
@@ -813,6 +867,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case CRAFTING -> this.craftingSlide;
             case CUTTING -> this.cuttingSlide;
             case COMPACTING -> this.compactingSlide;
+            case PROCESSING -> this.processingSlide;
         };
     }
 
@@ -838,6 +893,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.addingFilter = false;
             this.editingFilter = -1;
             this.filterScroll.startWithValue(0);
+            this.feedingPage = false;
             this.openRightTab = next;
         }
         this.playUiSound(SoundEvents.BOOK_PAGE_TURN, 1, 1);
@@ -872,7 +928,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private Rect2i panelArea(final SideTab tab) {
-        if (tab == SideTab.CUTTING) {
+        if (tab == SideTab.CUTTING || tab == SideTab.PROCESSING) {
             return new Rect2i(this.leftPos + PortAVaultMenu.CUTTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CUTTING_PANEL_Y, CUTTING_TEXTURE_WIDTH, CUTTING_HEIGHT);
         }
         if (tab == SideTab.CRAFTING || tab == SideTab.COMPACTING) {
@@ -1106,19 +1162,23 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Nullable
     private SideTab footerPanel() {
-        return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : this.compactingShown() ? SideTab.COMPACTING : null;
+        return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : this.compactingShown() ? SideTab.COMPACTING
+                : this.processingShown() ? SideTab.PROCESSING : null;
     }
 
     private int[] footerButtons(final SideTab panel) {
-        return panel == SideTab.CUTTING ? CUTTING_BUTTONS : panel == SideTab.COMPACTING ? COMPACTING_BUTTONS : CRAFTING_BUTTONS;
+        return panel == SideTab.CUTTING ? CUTTING_BUTTONS : panel == SideTab.COMPACTING ? COMPACTING_BUTTONS
+                : panel == SideTab.PROCESSING ? PROCESSING_BUTTONS : CRAFTING_BUTTONS;
     }
 
     private static int[] footerButtonX(final SideTab panel) {
-        return panel == SideTab.CUTTING ? CUTTING_BUTTON_X : panel == SideTab.COMPACTING ? COMPACTING_BUTTON_X : CRAFTING_BUTTON_X;
+        return panel == SideTab.CUTTING || panel == SideTab.PROCESSING ? CUTTING_BUTTON_X : panel == SideTab.COMPACTING ? COMPACTING_BUTTON_X
+                : CRAFTING_BUTTON_X;
     }
 
     private static boolean isClearButton(final int button) {
-        return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON || button == PortAVaultMenu.CUTTING_CLEAR_BUTTON || button == PortAVaultMenu.COMPACTING_CLEAR_BUTTON;
+        return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON || button == PortAVaultMenu.CUTTING_CLEAR_BUTTON || button == PortAVaultMenu.COMPACTING_CLEAR_BUTTON
+                || button == PortAVaultMenu.PROCESSING_CLEAR_BUTTON;
     }
 
     private boolean shiftsToVault(final SideTab panel) {
@@ -1134,6 +1194,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.shiftsToVault(panel) ? TO_VAULT_ICON : TO_INVENTORY_ICON;
             case PortAVaultMenu.COMPACTING_TWO_BUTTON -> TWO_ONLY_ICON;
             case PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON -> REVERSIBLE_ICON;
+            case PortAVaultMenu.PROCESSING_AUTO_BUTTON -> switch (this.menu.processingData().automation()) {
+                case OFF -> PROCESSING_OFF_ICON;
+                case INSERT -> PROCESSING_INSERT_ICON;
+                case PERIODIC -> PROCESSING_PERIODIC_ICON;
+            };
+            case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> FUEL_ICON;
             case PortAVaultMenu.COMPACTING_AUTO_BUTTON -> switch (this.menu.compactingData().auto()) {
                 case OFF -> AUTO_OFF_ICON;
                 case INSERT -> INSERT_ICON;
@@ -1149,6 +1215,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON -> this.refills(panel);
             case PortAVaultMenu.COMPACTING_TWO_BUTTON -> compacting.twoByTwoOnly();
             case PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON -> compacting.onlyReversible();
+            case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> this.menu.processingData().refillFuel();
             default -> false;
         };
     }
@@ -1233,7 +1300,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Component> footerTooltip(final int button) {
         final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
         final String key = "simulatedhoses.gui.port_a_vault.";
-        final String own = key + (panel == SideTab.CUTTING ? "cutting_" : panel == SideTab.COMPACTING ? "compacting_" : "crafting_");
+        final String own = key + (panel == SideTab.CUTTING ? "cutting_" : panel == SideTab.COMPACTING ? "compacting_" : panel == SideTab.PROCESSING ? "processing_"
+                : "crafting_");
         final VaultCompactingData compacting = this.menu.compactingData();
         final List<Component> lines = new ArrayList<>();
         switch (button) {
@@ -1241,9 +1309,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 lines.add(Component.translatable(key + (craftingSettingsOpen ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
                 lines.add(clickHint("click_to_toggle"));
             }
-            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON -> {
+            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_CLEAR_BUTTON -> {
                 lines.add(Component.translatable(own + "clear").withStyle(HEADER_STYLE));
-                final String confirm = panel == SideTab.COMPACTING ? own + "clear_confirm" : key + "crafting_clear_confirm";
+                final String confirm = panel == SideTab.COMPACTING || panel == SideTab.PROCESSING ? own + "clear_confirm" : key + "crafting_clear_confirm";
                 final String tip = this.clearArmed ? confirm : own + "clear_tip";
                 for (final String line : Component.translatable(tip).getString().split("\\n")) {
                     lines.add(Component.literal(line).withStyle(this.clearArmed ? ChatFormatting.RED : ChatFormatting.GRAY));
@@ -1257,6 +1325,16 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             }
             case PortAVaultMenu.COMPACTING_TWO_BUTTON -> lines.addAll(this.toggleTooltip("compacting_two", compacting.twoByTwoOnly()));
             case PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON -> lines.addAll(this.toggleTooltip("compacting_reversible", compacting.onlyReversible()));
+            case PortAVaultMenu.PROCESSING_AUTO_BUTTON -> {
+                final VaultCompactingData.Auto auto = this.menu.processingData().automation();
+                lines.add(Component.translatable(key + "processing_auto", Component.translatable(key + (auto == VaultCompactingData.Auto.OFF ? "value_off" : "compacting_auto." + auto.getSerializedName()))
+                        .withStyle(auto == VaultCompactingData.Auto.OFF ? ChatFormatting.RED : ChatFormatting.GREEN)).withStyle(HEADER_STYLE));
+                for (final String line : Component.translatable(key + "processing_auto." + auto.getSerializedName() + "_tip").getString().split("\\n")) {
+                    lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+                }
+                lines.add(clickHint("click_to_cycle"));
+            }
+            case PortAVaultMenu.PROCESSING_FUEL_BUTTON -> lines.addAll(this.toggleTooltip("processing_fuel", this.menu.processingData().refillFuel()));
             case PortAVaultMenu.COMPACTING_AUTO_BUTTON -> {
                 final VaultCompactingData.Auto auto = compacting.auto();
                 lines.add(Component.translatable(key + "compacting_auto", Component.translatable(key + (auto == VaultCompactingData.Auto.OFF ? "value_off" : "compacting_auto." + auto.getSerializedName()))
@@ -1386,12 +1464,16 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private PortAVaultMenu.FilterTarget boardTarget() {
-        return PortAVaultMenu.FilterTarget.COMPACTING;
+        return this.openRightTab == SideTab.PROCESSING ? this.processingPage() : PortAVaultMenu.FilterTarget.COMPACTING;
+    }
+
+    private PortAVaultMenu.FilterTarget processingPage() {
+        return this.feedingPage ? PortAVaultMenu.FilterTarget.FEEDING : PortAVaultMenu.FilterTarget.PROCESSING;
     }
 
     @Nullable
     private PortAVaultMenu.FilterTarget shownBoard() {
-        return this.compactingShown() ? PortAVaultMenu.FilterTarget.COMPACTING : null;
+        return this.compactingShown() ? PortAVaultMenu.FilterTarget.COMPACTING : this.processingShown() ? this.processingPage() : null;
     }
 
     private int checkRow(final PortAVaultMenu.FilterTarget target) {
@@ -1590,6 +1672,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 final ItemStack pending = this.menu.pendingFilter(hit.target());
                 final String own = key + switch (hit.target()) {
                     case COMPACTING -> "compacting_";
+                    case PROCESSING -> "processing_";
+                    case FEEDING -> "feeding_";
                 };
                 if (!pending.isEmpty()) {
                     yield getTooltipFromItem(this.minecraft, pending);
@@ -1626,6 +1710,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (upgrade.getItem() instanceof VaultCompactingUpgradeItem) {
             return Component.translatable(key + "compacting");
         }
+        if (upgrade.getItem() instanceof VaultProcessingUpgradeItem) {
+            return Component.translatable(key + "processing");
+        }
         return upgrade.getHoverName();
     }
 
@@ -1639,6 +1726,37 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + SAW_MUTE_X;
         final int y = this.topPos + PortAVaultMenu.CUTTING_PANEL_Y + SAW_MUTE_Y;
         return this.cuttingShown() && mouseX >= x && mouseX < x + MUTE_SIZE && mouseY >= y && mouseY < y + MUTE_SIZE;
+    }
+
+    private boolean overFurnaceMute(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + FURNACE_MUTE_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + FURNACE_MUTE_Y;
+        return this.processingShown() && mouseX >= x && mouseX < x + MUTE_SIZE && mouseY >= y && mouseY < y + MUTE_SIZE;
+    }
+
+    private boolean overPage(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + PAGE_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + PAGE_Y;
+        return this.processingShown() && mouseX >= x && mouseX < x + PAGE_WIDTH && mouseY >= y && mouseY < y + PAGE_HEIGHT;
+    }
+
+    private List<Component> pageTooltip() {
+        final String key = "simulatedhoses.gui.port_a_vault.processing_page";
+        final String page = this.feedingPage ? ".feeding" : ".processing";
+        final List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(key, Component.translatable(key + page).withStyle(ChatFormatting.GOLD))
+                .withStyle(HEADER_STYLE));
+        for (final String line : Component.translatable(key + "_tip").getString().split("\\n")) {
+            lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(clickHint("click_to_cycle"));
+        return lines;
+    }
+
+    private boolean overFeed(final double mouseX, final double mouseY) {
+        final int x = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT + FEED_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + FEED_Y;
+        return this.processingShown() && mouseX >= x && mouseX < x + FEED_SIZE && mouseY >= y && mouseY < y + FEED_SIZE;
     }
 
     private static void renderMute(final GuiGraphics graphics, final int x, final int y, final boolean muted, final boolean hovered) {
@@ -1664,9 +1782,85 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
     //#endregion
 
+    //#region // --- PROCESSING PANEL --- //
+    private boolean processingShown() {
+        return this.openRightTab == SideTab.PROCESSING && this.processingSlide.getValue() > 0.99F && this.menu.processingOn();
+    }
+
+    private void renderProcessing(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.processingSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.processingSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y;
+        graphics.blit(PROCESSING_TEXTURE, left, top, 0, 0, CUTTING_TEXTURE_WIDTH, CRAFTING_HEIGHT, 256, 256);
+        graphics.blit(PROCESSING_TEXTURE, left + CUT_BOX_BOTTOM_X, top + CRAFTING_HEIGHT, CUT_BOX_BOTTOM_X, CRAFTING_HEIGHT,
+                CUT_BOX_BOTTOM_WIDTH, CUT_BOX_BOTTOM_HEIGHT, 256, 256);
+        this.renderPanelTitle(graphics, "processing", left, top);
+        this.renderFilterBoard(graphics, this.processingPage(), PROCESSING_TEXTURE, partialTicks, left, top);
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + CUTTING_TEXTURE_WIDTH, top + CRAFTING_HEIGHT);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 300);
+        final boolean hovered = this.overPage(mouseX, mouseY);
+        graphics.blit(PROCESSING_TEXTURE, left + PAGE_X, top + PAGE_Y, PAGE_U, hovered ? PAGE_HOVER_V : PAGE_V, PAGE_WIDTH, PAGE_HEIGHT, 256, 256);
+        graphics.pose().popPose();
+        graphics.disableScissor();
+        final VaultProcessingData data = this.menu.processingData();
+        if (!data.equals(this.seenProcessing)) {
+            this.seenProcessing = data;
+            this.processingSeenAt = this.minecraft.level == null ? 0 : this.minecraft.level.getGameTime();
+        }
+        final float since = this.minecraft.level == null ? 0 : Math.min(VaultProcessing.STEP, this.minecraft.level.getGameTime() - this.processingSeenAt + partialTicks);
+        if (data.lit() && data.burnTotal() > 0) {
+            final float burn = Math.max(0, data.burn() - since);
+            final int flame = Mth.clamp(Mth.ceil(FLAME_SIZE * burn / data.burnTotal()), 1, FLAME_SIZE);
+            graphics.blit(PROCESSING_TEXTURE, left + FLAME_X, top + FLAME_Y + FLAME_SIZE - flame, FLAME_U, FLAME_V + FLAME_SIZE - flame, FLAME_SIZE, flame, 256, 256);
+        }
+        if (data.cookTotal() > 0 && data.cook() > 0) {
+            final float cook = data.lit() ? Math.min(data.cookTotal(), data.cook() + since) : data.cook();
+            final int arrow = Mth.clamp(Mth.floor(ARROW_WIDTH * cook / data.cookTotal()), 0, ARROW_WIDTH);
+            graphics.blit(PROCESSING_TEXTURE, left + ARROW_X, top + ARROW_Y, ARROW_U, ARROW_V, arrow, ARROW_HEIGHT, 256, 256);
+        }
+        this.renderStation(graphics, left, top, this.menu.getSlot(PortAVaultMenu.PROCESSING_INPUT_SLOT).getItem(), data.lit());
+        renderMute(graphics, left + FURNACE_MUTE_X, top + FURNACE_MUTE_Y, PortAVaultUiState.furnaceMuted(), this.overFurnaceMute(mouseX, mouseY));
+        graphics.blit(PROCESSING_TEXTURE, left + FEED_X, top + FEED_Y, data.autoFeed() ? FEED_ON_U : FEED_OFF_U, FEED_V, FEED_SIZE, FEED_SIZE, 256, 256);
+        this.renderFooter(graphics, SideTab.PROCESSING, left, top, mouseX, mouseY);
+    }
+
+    private void renderStation(final GuiGraphics graphics, final int left, final int top, final ItemStack input, final boolean lit) {
+        if (this.minecraft.level != null && !ItemStack.isSameItemSameComponents(input, this.stationFor)) {
+            this.stationFor = input.copyWithCount(1);
+            final RecipeType<?> type = VaultProcessing.station(this.minecraft.level, input);
+            this.station = type == RecipeType.BLASTING ? Blocks.BLAST_FURNACE : type == RecipeType.SMOKING ? Blocks.SMOKER : Blocks.FURNACE;
+        }
+        this.renderBoxBlock(graphics, left, top,
+                this.station.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.NORTH).setValue(AbstractFurnaceBlock.LIT, lit));
+    }
+
+    private void renderBoxBlock(final GuiGraphics graphics, final int left, final int top, final BlockState state) {
+        this.enableBoxScissor(graphics, left, top);
+        final PoseStack pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(left + BOX_MODEL_X, top + BOX_MODEL_Y, 200);
+        pose.mulPose(Axis.XP.rotationDegrees(-15.5f));
+        pose.mulPose(Axis.YP.rotationDegrees(22.5f + 90));
+        GuiGameElement.of(state)
+                .lighting(SAW_LIGHTING)
+                .rotateBlock(0, STATION_TURN, 0)
+                .scale(MODEL_SCALE)
+                .render(graphics);
+        pose.popPose();
+        graphics.disableScissor();
+    }
+
+    private void enableBoxScissor(final GuiGraphics graphics, final int left, final int top) {
+        graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + CUTTING_TEXTURE_WIDTH, top + CRAFTING_HEIGHT + CUT_BOX_BOTTOM_HEIGHT);
+    }
+    //#endregion
+
     //#region // --- RECIPE VIEWER CLICK AREAS --- //
     public enum RecipeArea {
-        CRAFTING
+        CRAFTING, PROCESSING
     }
 
     public record RecipeClick(int x, int y, int width, int height, RecipeArea area) {
@@ -1677,6 +1871,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final int y = PortAVaultMenu.CRAFTING_PANEL_Y;
         if (this.craftingShown()) {
             return List.of(new RecipeClick(x + 68, y + 40, 22, 15, RecipeArea.CRAFTING));
+        }
+        if (this.processingShown()) {
+            return List.of(new RecipeClick(x + ARROW_X - 1, y + ARROW_Y - 1, ARROW_WIDTH + 2, ARROW_HEIGHT + 2, RecipeArea.PROCESSING));
         }
         return List.of();
     }
@@ -2024,6 +2221,18 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, this.toggleTooltip("cutting_sound", !PortAVaultUiState.sawMuted()), mouseX, mouseY);
             return;
         }
+        if (this.overPage(mouseX, mouseY)) {
+            graphics.renderComponentTooltip(this.font, this.pageTooltip(), mouseX, mouseY);
+            return;
+        }
+        if (this.overFeed(mouseX, mouseY)) {
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_feed", this.menu.processingData().autoFeed()), mouseX, mouseY);
+            return;
+        }
+        if (this.overFurnaceMute(mouseX, mouseY)) {
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_sound", !PortAVaultUiState.furnaceMuted()), mouseX, mouseY);
+            return;
+        }
         if (this.overCompactNow(mouseX, mouseY)) {
             final List<Component> lines = this.menu.compactingData().auto() == VaultCompactingData.Auto.OFF ? this.toggleTooltip("compacting_now", null)
                     : List.of(Component.translatable("simulatedhoses.gui.port_a_vault.compacting_now_disabled").withStyle(ChatFormatting.RED));
@@ -2144,6 +2353,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.toggleTab(SideTab.COMPACTING);
             return true;
         }
+        if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultProcessingUpgradeItem) {
+            this.toggleTab(SideTab.PROCESSING);
+            return true;
+        }
         if (button == 0 && this.overMute(mouseX, mouseY)) {
             this.playToggleSound(PortAVaultUiState.pressMuted());
             PortAVaultUiState.setPressMuted(!PortAVaultUiState.pressMuted());
@@ -2152,6 +2365,24 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (button == 0 && this.overSawMute(mouseX, mouseY)) {
             this.playToggleSound(PortAVaultUiState.sawMuted());
             PortAVaultUiState.setSawMuted(!PortAVaultUiState.sawMuted());
+            return true;
+        }
+        if ((button == 0 || button == 1) && this.overPage(mouseX, mouseY)) {
+            this.feedingPage = !this.feedingPage;
+            this.addingFilter = false;
+            this.editingFilter = -1;
+            this.filterScroll.startWithValue(0);
+            this.playUiSound(SoundEvents.BOOK_PAGE_TURN, 1, 1);
+            return true;
+        }
+        if (button == 0 && this.overFeed(mouseX, mouseY) && this.minecraft.gameMode != null) {
+            this.playToggleSound(!this.menu.processingData().autoFeed());
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.PROCESSING_FEED_BUTTON);
+            return true;
+        }
+        if (button == 0 && this.overFurnaceMute(mouseX, mouseY)) {
+            this.playToggleSound(PortAVaultUiState.furnaceMuted());
+            PortAVaultUiState.setFurnaceMuted(!PortAVaultUiState.furnaceMuted());
             return true;
         }
         final FilterHit filterHit = button == 0 ? this.filterAt(mouseX, mouseY) : null;
@@ -2202,6 +2433,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.COMPACTING_AUTO_BACK_BUTTON);
             return true;
         }
+        if (button == 1 && this.footerButtonAt(mouseX, mouseY) == PortAVaultMenu.PROCESSING_AUTO_BUTTON && this.minecraft.gameMode != null) {
+            this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.PROCESSING_AUTO_BACK_BUTTON);
+            return true;
+        }
         final int craftingButton = button == 0 ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
         if (craftingButton != Integer.MIN_VALUE) {
             this.pressedCraftingButton = craftingButton;
@@ -2210,7 +2446,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!craftingSettingsOpen);
                 case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
                 case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON, PortAVaultMenu.COMPACTING_TWO_BUTTON,
-                     PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON ->
+                     PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON, PortAVaultMenu.PROCESSING_FUEL_BUTTON ->
                         this.playToggleSound(!this.footerToggled(panel, craftingButton));
                 default -> this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
             }
@@ -2220,11 +2456,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 this.clearArmed = true;
             } else if (this.minecraft.gameMode != null) {
                 this.clearArmed = false;
-                if (craftingButton == PortAVaultMenu.COMPACTING_CLEAR_BUTTON) {
+                if (craftingButton == PortAVaultMenu.COMPACTING_CLEAR_BUTTON || craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON) {
                     this.addingFilter = false;
                     this.editingFilter = -1;
                 }
-                this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, craftingButton);
+                final int sent = craftingButton == PortAVaultMenu.PROCESSING_CLEAR_BUTTON && this.feedingPage ? PortAVaultMenu.FEEDING_CLEAR_BUTTON : craftingButton;
+                this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, sent);
             }
             return true;
         }

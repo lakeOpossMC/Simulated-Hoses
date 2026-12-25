@@ -5,6 +5,7 @@ import edn.lakeopossmc.simulatedhoses.HoseItems;
 import edn.lakeopossmc.simulatedhoses.HoseMenuTypes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -144,10 +145,29 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private FilterTarget pendingTarget = FilterTarget.COMPACTING;
     private final DataSlot pendingTargetSlot;
     private boolean compactingVisible;
+    public static final int PROCESSING_INPUT_X = CRAFTING_PANEL_LEFT + 78;
+    public static final int PROCESSING_INPUT_Y = CRAFTING_PANEL_Y + 21;
+    public static final int PROCESSING_FUEL_X = CRAFTING_PANEL_LEFT + 78;
+    public static final int PROCESSING_FUEL_Y = CRAFTING_PANEL_Y + 57;
+    public static final int PROCESSING_OUTPUT_X = CRAFTING_PANEL_LEFT + 109;
+    public static final int PROCESSING_OUTPUT_Y = CRAFTING_PANEL_Y + 39;
+    public static final int PROCESSING_INPUT_SLOT = COMPACTING_PENDING_SLOT + 1;
+    public static final int PROCESSING_FUEL_SLOT = PROCESSING_INPUT_SLOT + 1;
+    public static final int PROCESSING_OUTPUT_SLOT = PROCESSING_FUEL_SLOT + 1;
+    public static final int PROCESSING_AUTO_BUTTON = 90;
+    public static final int PROCESSING_FUEL_BUTTON = 91;
+    public static final int PROCESSING_AUTO_BACK_BUTTON = 92;
+    public static final int PROCESSING_FEED_BUTTON = 93;
+    public static final int PROCESSING_FILTER_OFFSET = 2000;
+    public static final int PROCESSING_CLEAR_BUTTON = PROCESSING_FILTER_OFFSET + COMPACTING_CLEAR_BUTTON;
+    public static final int FEEDING_FILTER_OFFSET = 4000;
+    public static final int FEEDING_CLEAR_BUTTON = FEEDING_FILTER_OFFSET + COMPACTING_CLEAR_BUTTON;
+    private final Container processingSlots;
+    private boolean processingVisible;
 
     // * The upgrades that keep a list of filters
     public enum FilterTarget {
-        COMPACTING(0);
+        COMPACTING(0), PROCESSING(PROCESSING_FILTER_OFFSET), FEEDING(FEEDING_FILTER_OFFSET);
 
         private final int offset;
 
@@ -266,6 +286,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
                 return false;
             }
         });
+        this.processingSlots = access != null ? new VaultProcessingSlots(access) : new SimpleContainer(VaultProcessingData.SLOTS);
+        this.addSlot(new ProcessingSlot(VaultProcessingData.INPUT, PROCESSING_INPUT_X, PROCESSING_INPUT_Y));
+        this.addSlot(new ProcessingSlot(VaultProcessingData.FUEL, PROCESSING_FUEL_X, PROCESSING_FUEL_Y));
+        this.addSlot(new ProcessingSlot(VaultProcessingData.OUTPUT, PROCESSING_OUTPUT_X, PROCESSING_OUTPUT_Y));
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -397,6 +421,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.access != null && (id >= COMPACTING_TWO_BUTTON && id < COMPACTING_REMOVE_BUTTON + VaultCompactingData.FILTERS
                 || id >= COMPACTING_MOVE_BUTTON && id < COMPACTING_EDIT_BUTTON + VaultCompactingData.FILTERS)) {
             return this.compactingButton(id);
+        }
+        if (this.access != null && (id >= PROCESSING_AUTO_BUTTON && id <= PROCESSING_FEED_BUTTON || isFilterButton(id - PROCESSING_FILTER_OFFSET)
+                || isFilterButton(id - FEEDING_FILTER_OFFSET))) {
+            return this.processingButton(id);
         }
         if (this.access != null && id >= CUTTING_RECIPE_BUTTON && id < COMPACTING_MOVE_BUTTON) {
             return this.selectCuttingRecipe(id - CUTTING_RECIPE_BUTTON);
@@ -988,6 +1016,8 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     public List<ItemStack> filters(final FilterTarget target) {
         final ItemContainerContents filters = switch (target) {
             case COMPACTING -> this.compactingData().filters();
+            case PROCESSING -> this.processingData().filters();
+            case FEEDING -> this.processingData().feedFilters();
         };
         return filters.nonEmptyStream().map(ItemStack::copy).toList();
     }
@@ -996,6 +1026,8 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         final ItemContainerContents contents = ItemContainerContents.fromItems(filters);
         switch (target) {
             case COMPACTING -> this.setCompactingData(this.compactingData().withFilters(contents));
+            case PROCESSING -> this.setProcessingData(this.processingData().withFilters(contents));
+            case FEEDING -> this.setProcessingData(this.processingData().withFeedFilters(contents));
         }
     }
 
@@ -1121,6 +1153,115 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.player.getInventory().placeItemBackInInventory(filters.remove(index));
         this.setFilters(target, filters);
         return true;
+    }
+    //#endregion
+
+    //#region // --- PROCESSING UPGRADE --- //
+    public boolean processingOn() {
+        if (this.access == null) {
+            final int slot = this.processingUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultProcessingUpgradeItem.slotIn(upgrades);
+        return slot >= 0 && upgrades.isOn(slot);
+    }
+
+    private boolean processingUsable() {
+        return this.access == null ? this.processingVisible && this.processingOn() : this.processingOn();
+    }
+
+    public void setProcessingVisible(final boolean visible) {
+        this.processingVisible = visible;
+    }
+
+    public int processingUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultProcessingUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public VaultProcessingData processingData() {
+        final int slot = this.processingUpgradeSlot();
+        return slot < 0 ? VaultProcessingData.DEFAULT : VaultProcessingUpgradeItem.data(this.upgrade(slot));
+    }
+
+    private void setProcessingData(final VaultProcessingData data) {
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultProcessingUpgradeItem.slotIn(upgrades);
+        if (slot >= 0) {
+            this.access.setUpgrades(upgrades.with(slot, VaultProcessingUpgradeItem.withData(upgrades.items().get(slot), data)));
+            this.access.vaultChanged();
+        }
+    }
+
+    private boolean processingButton(final int id) {
+        if (!this.processingOn()) {
+            return false;
+        }
+        switch (id) {
+            case PROCESSING_AUTO_BUTTON -> this.setProcessingData(this.processingData().cycledAutomation(false));
+            case PROCESSING_AUTO_BACK_BUTTON -> this.setProcessingData(this.processingData().cycledAutomation(true));
+            case PROCESSING_FEED_BUTTON -> this.setProcessingData(this.processingData().toggledAutoFeed());
+            case PROCESSING_FUEL_BUTTON -> this.setProcessingData(this.processingData().toggledRefillFuel());
+            default -> {
+                return id >= FEEDING_FILTER_OFFSET ? this.filterButton(FilterTarget.FEEDING, id - FEEDING_FILTER_OFFSET)
+                        : this.filterButton(FilterTarget.PROCESSING, id - PROCESSING_FILTER_OFFSET);
+            }
+        }
+        return true;
+    }
+
+    private void payOutExperience(final Player player) {
+        final VaultProcessingData data = this.processingData();
+        if (this.access == null || data.xp() <= 0 || !(player.level() instanceof final ServerLevel level)) {
+            return;
+        }
+        VaultProcessing.award(level, player.position(), data.xp());
+        this.setProcessingData(data.withProgress(data.cook(), data.cookTotal(), data.burn(), data.burnTotal(), 0));
+    }
+
+    private class ProcessingSlot extends Slot {
+        private final int index;
+
+        ProcessingSlot(final int index, final int x, final int y) {
+            super(PortAVaultMenu.this.processingSlots, index, x, y);
+            this.index = index;
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.processingUsable();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            if (!PortAVaultMenu.this.processingUsable() || !VaultStorage.canStore(stack)) {
+                return false;
+            }
+            return switch (this.index) {
+                case VaultProcessingData.INPUT -> VaultProcessing.find(PortAVaultMenu.this.player.level(), stack.copyWithCount(1)) != null;
+                case VaultProcessingData.FUEL -> VaultProcessing.isFuel(stack) || stack.is(net.minecraft.world.item.Items.BUCKET);
+                default -> false;
+            };
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.processingUsable();
+        }
+
+        @Override
+        public void onTake(final Player player, final ItemStack stack) {
+            if (this.index == VaultProcessingData.OUTPUT) {
+                stack.onCraftedBy(player.level(), player, stack.getCount());
+                PortAVaultMenu.this.payOutExperience(player);
+            }
+            super.onTake(player, stack);
+        }
     }
     //#endregion
 
@@ -1428,7 +1569,16 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (index == CUTTING_RESULT_SLOT) {
             return this.quickCut(player, slot);
         }
-        if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable() || index == CUTTING_INPUT_SLOT && !this.cuttingUsable()) {
+        if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable() || index == CUTTING_INPUT_SLOT && !this.cuttingUsable()
+                || index >= PROCESSING_INPUT_SLOT && index <= PROCESSING_OUTPUT_SLOT && !this.processingUsable()) {
+            return ItemStack.EMPTY;
+        }
+        if (index == PROCESSING_OUTPUT_SLOT) {
+            final ItemStack before = stack.copy();
+            if (this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
+                slot.set(stack);
+                slot.onTake(player, before.copyWithCount(before.getCount() - stack.getCount()));
+            }
             return ItemStack.EMPTY;
         }
         if (index >= PLAYER_SLOTS) {

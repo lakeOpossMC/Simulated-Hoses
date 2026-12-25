@@ -110,6 +110,7 @@ public interface VaultAccess {
             final MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server != null && server.isSameThread()) {
                 VaultCompacting.onInsert(this, server.overworld(), variant);
+                VaultProcessing.onInsert(this, server.overworld(), variant);
             }
         }
 

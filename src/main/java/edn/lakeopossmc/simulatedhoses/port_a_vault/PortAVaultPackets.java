@@ -33,6 +33,7 @@ public final class PortAVaultPackets {
                 })
                 .playToClient(WornOpen.TYPE, WornOpen.CODEC, (packet, context) -> WornVaults.receive(packet))
                 .playToClient(PressSound.TYPE, PressSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultPressSound.play(packet))
+                .playToClient(FurnaceSound.TYPE, FurnaceSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFurnaceSound.play(packet))
                 .playToServer(Select.TYPE, Select.CODEC, PortAVaultPackets::onSelect)
                 .playToServer(Equip.TYPE, Equip.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
@@ -214,6 +215,24 @@ public final class PortAVaultPackets {
                 ByteBufCodecs.DOUBLE, PressSound::y,
                 ByteBufCodecs.DOUBLE, PressSound::z,
                 PressSound::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record FurnaceSound(double x, double y, double z, int station) implements CustomPacketPayload {
+        public static final int FURNACE = 0;
+        public static final int SMOKER = 1;
+        public static final int BLAST_FURNACE = 2;
+        public static final Type<FurnaceSound> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_furnace_sound"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FurnaceSound> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, FurnaceSound::x,
+                ByteBufCodecs.DOUBLE, FurnaceSound::y,
+                ByteBufCodecs.DOUBLE, FurnaceSound::z,
+                ByteBufCodecs.VAR_INT, FurnaceSound::station,
+                FurnaceSound::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

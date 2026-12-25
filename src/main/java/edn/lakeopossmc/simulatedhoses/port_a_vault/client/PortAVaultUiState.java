@@ -17,9 +17,11 @@ public final class PortAVaultUiState {
     private static final Path FILE = FMLPaths.GAMEDIR.get().resolve("simulatedhoses_screen.properties");
     private static final String PRESS_MUTED = "pressMuted";
     private static final String SAW_MUTED = "sawMuted";
+    private static final String FURNACE_MUTED = "furnaceMuted";
     private static boolean loaded;
     private static boolean pressMuted;
     private static boolean sawMuted;
+    private static boolean furnaceMuted;
 
     private PortAVaultUiState() {
     }
@@ -46,6 +48,17 @@ public final class PortAVaultUiState {
         save();
     }
 
+    public static boolean furnaceMuted() {
+        load();
+        return furnaceMuted;
+    }
+
+    public static void setFurnaceMuted(final boolean muted) {
+        load();
+        furnaceMuted = muted;
+        save();
+    }
+
     private static void load() {
         if (loaded) {
             return;
@@ -62,12 +75,14 @@ public final class PortAVaultUiState {
         }
         pressMuted = Boolean.parseBoolean(properties.getProperty(PRESS_MUTED, "false"));
         sawMuted = Boolean.parseBoolean(properties.getProperty(SAW_MUTED, "false"));
+        furnaceMuted = Boolean.parseBoolean(properties.getProperty(FURNACE_MUTED, "false"));
     }
 
     private static void save() {
         final Properties properties = new Properties();
         properties.setProperty(PRESS_MUTED, Boolean.toString(pressMuted));
         properties.setProperty(SAW_MUTED, Boolean.toString(sawMuted));
+        properties.setProperty(FURNACE_MUTED, Boolean.toString(furnaceMuted));
         try (Writer writer = Files.newBufferedWriter(FILE)) {
             properties.store(writer, "Simulated Hoses: Port-a-Vault screen choices");
         } catch (final IOException exception) {

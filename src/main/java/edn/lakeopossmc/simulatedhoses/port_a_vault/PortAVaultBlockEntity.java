@@ -249,6 +249,10 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         if (this.level.getGameTime() % VaultCompacting.PERIOD == 0) {
             VaultCompacting.periodic(this, this.level);
         }
+        if (this.level.getGameTime() % VaultProcessing.STEP == 0 && this.level instanceof final ServerLevel serverLevel) {
+            VaultProcessing.tick(this, serverLevel, Vec3.atCenterOf(this.worldPosition).add(0, 0.5, 0),
+                    payload -> PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(this.worldPosition), payload));
+        }
         final boolean powered = this.getBlockState().getValue(PortAVaultBlock.POWERED);
         if (this.discharging) {
             if (!powered || this.charge <= 0 || this.turnedByOther()) {
@@ -415,6 +419,7 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
     private void compactInserted(final ItemStack variant) {
         if (this.level != null && !this.level.isClientSide) {
             VaultCompacting.onInsert(this, this.level, variant);
+            VaultProcessing.onInsert(this, this.level, variant);
         }
     }
 

@@ -58,6 +58,17 @@ public final class WornVaults {
                 }
             }
         }
+        if (event.getServer().getTickCount() % VaultProcessing.STEP == 0) {
+            for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+                final ItemStack worn = WornVaultSlots.find(player);
+                if (worn.getItem() instanceof PortAVaultItem) {
+                    final VaultAccess access = VaultAccess.Worn.of(worn);
+                    VaultProcessing.tick(access, player.serverLevel(), player.position(),
+                            payload -> PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, payload));
+                    VaultProcessing.feed(player, access);
+                }
+            }
+        }
         for (final LivingEntity wearer : new ArrayList<>(HATCH.keySet())) {
             final int left = HATCH.get(wearer) - 1;
             if (left > 0) {
