@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -43,6 +44,20 @@ public final class WornVaults {
     }
 
     public static void tick(final ServerTickEvent.Post event) {
+        for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            final ItemStack worn = WornVaultSlots.find(player);
+            if (worn.getItem() instanceof PortAVaultItem && VaultCompacting.compactedSinceSound(worn)) {
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new PortAVaultPackets.PressSound(player.getX(), player.getY() + 1, player.getZ()));
+            }
+        }
+        if (event.getServer().getTickCount() % VaultCompacting.PERIOD == 0) {
+            for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+                final ItemStack worn = WornVaultSlots.find(player);
+                if (worn.getItem() instanceof PortAVaultItem) {
+                    VaultCompacting.periodic(VaultAccess.Worn.of(worn), player.level());
+                }
+            }
+        }
         for (final LivingEntity wearer : new ArrayList<>(HATCH.keySet())) {
             final int left = HATCH.get(wearer) - 1;
             if (left > 0) {

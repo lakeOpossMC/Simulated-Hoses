@@ -3,6 +3,8 @@ package edn.lakeopossmc.simulatedhoses.port_a_vault;
 import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.world.item.component.ItemContainerContents;
 import org.jetbrains.annotations.Nullable;
 
@@ -90,7 +92,8 @@ public interface VaultAccess {
         public Worn(final ItemStack stack) {
             this.stack = stack;
             this.storage = VaultStorage.of(stack.getOrDefault(HoseDataComponents.VAULT_CONTENTS.get(), VaultContents.EMPTY))
-                    .withLevel(VaultStorage.capacityLevel(stack));
+                    .withLevel(VaultStorage.capacityLevel(stack))
+                    .onInsert(this::compactInserted);
         }
 
         @Override
@@ -101,6 +104,13 @@ public interface VaultAccess {
         @Override
         public Object vaultKey() {
             return this.stack;
+        }
+
+        private void compactInserted(final ItemStack variant) {
+            final MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server != null && server.isSameThread()) {
+                VaultCompacting.onInsert(this, server.overworld(), variant);
+            }
         }
 
         @Override

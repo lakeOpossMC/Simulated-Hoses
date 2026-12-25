@@ -32,6 +32,7 @@ public final class PortAVaultPackets {
                     }
                 })
                 .playToClient(WornOpen.TYPE, WornOpen.CODEC, (packet, context) -> WornVaults.receive(packet))
+                .playToClient(PressSound.TYPE, PressSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultPressSound.play(packet))
                 .playToServer(Select.TYPE, Select.CODEC, PortAVaultPackets::onSelect)
                 .playToServer(Equip.TYPE, Equip.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
@@ -199,6 +200,20 @@ public final class PortAVaultPackets {
         public static final StreamCodec<RegistryFriendlyByteBuf, Equip> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Equip::pos,
                 Equip::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record PressSound(double x, double y, double z) implements CustomPacketPayload {
+        public static final Type<PressSound> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_press_sound"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, PressSound> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, PressSound::x,
+                ByteBufCodecs.DOUBLE, PressSound::y,
+                ByteBufCodecs.DOUBLE, PressSound::z,
+                PressSound::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -10,6 +10,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingData;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCompactingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
 import java.util.UUID;
 import net.minecraft.world.item.DyeColor;
@@ -120,6 +121,12 @@ public final class HoseDataComponents {
             COMPONENTS.registerComponentType(
                     "vault_cutting",
                     builder -> builder.persistent(VaultCuttingData.CODEC).networkSynchronized(VaultCuttingData.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultCompactingData>> VAULT_COMPACTING =
+            COMPONENTS.registerComponentType(
+                    "vault_compacting",
+                    builder -> builder.persistent(VaultCompactingData.CODEC).networkSynchronized(VaultCompactingData.STREAM_CODEC)
             );
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> VAULT_CATEGORIES =

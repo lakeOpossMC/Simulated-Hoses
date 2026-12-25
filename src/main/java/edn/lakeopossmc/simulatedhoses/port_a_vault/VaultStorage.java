@@ -16,6 +16,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 
 // --- PORT-A-VAULT STORAGE --- //
 public final class VaultStorage {
@@ -26,6 +28,9 @@ public final class VaultStorage {
     private final List<Row> rows = new ArrayList<>();
     private int version;
     private int level;
+    @Nullable
+    private Consumer<ItemStack> inserted;
+    private boolean quiet;
 
     private static final class Row {
         private ItemStack item;
@@ -147,6 +152,21 @@ public final class VaultStorage {
         return held;
     }
 
+    public VaultStorage onInsert(@Nullable final Consumer<ItemStack> listener) {
+        this.inserted = listener;
+        return this;
+    }
+
+    public void quietly(final Runnable work) {
+        final boolean was = this.quiet;
+        this.quiet = true;
+        try {
+            work.run();
+        } finally {
+            this.quiet = was;
+        }
+    }
+
     public int version() {
         return this.version;
     }
@@ -183,6 +203,11 @@ public final class VaultStorage {
             left -= add;
         }
         this.version++;
+        if (this.inserted != null && !this.quiet) {
+            final ItemStack variant = stack.copyWithCount(fits);
+            final Consumer<ItemStack> listener = this.inserted;
+            this.quietly(() -> listener.accept(variant));
+        }
         return fits;
     }
 

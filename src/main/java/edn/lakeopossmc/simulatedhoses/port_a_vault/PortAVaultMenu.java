@@ -63,6 +63,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private final DataSlot upgradesOn;
     private final DataSlot settings;
     private final DataSlot appearance;
+    private final DataSlot compactions;
     private final DataSlot cuts;
     private int cutCount;
     public static final int SETTINGS_BUTTON = VaultUpgrades.SLOTS;
@@ -122,6 +123,42 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private boolean cutWasOn;
     private boolean cuttingVisible;
     private long lastCutTick;
+    public static final int COMPACTING_TWO_BUTTON = 70;
+    public static final int COMPACTING_REVERSIBLE_BUTTON = 72;
+    public static final int COMPACTING_AUTO_BUTTON = 73;
+    public static final int COMPACTING_NOW_BUTTON = 74;
+    public static final int COMPACTING_AUTO_BACK_BUTTON = 75;
+    public static final int COMPACTING_CONFIRM_BUTTON = 76;
+    public static final int COMPACTING_CLEAR_BUTTON = 77;
+    public static final int COMPACTING_BOX_BUTTON = 78;
+    public static final int COMPACTING_REMOVE_BUTTON = 80;
+    public static final int COMPACTING_MOVE_BUTTON = 1000;
+    public static final int MOVE_UP = 0;
+    public static final int MOVE_DOWN = 1;
+    public static final int MOVE_TOP = 2;
+    public static final int MOVE_BOTTOM = 3;
+    public static final int COMPACTING_EDIT_BUTTON = 1040;
+    public static final int COMPACTING_PENDING_SLOT = CUTTING_RESULT_SLOT + 1;
+    private final SimpleContainer pendingFilter = new SimpleContainer(1);
+    private int editingFilter = -1;
+    private FilterTarget pendingTarget = FilterTarget.COMPACTING;
+    private final DataSlot pendingTargetSlot;
+    private boolean compactingVisible;
+
+    // * The upgrades that keep a list of filters
+    public enum FilterTarget {
+        COMPACTING(0);
+
+        private final int offset;
+
+        FilterTarget(final int offset) {
+            this.offset = offset;
+        }
+
+        public int button(final int compactingButton) {
+            return compactingButton + this.offset;
+        }
+    }
 
     // * Client side, opened by the server
     public PortAVaultMenu(final int id, final Inventory inventory, final RegistryFriendlyByteBuf extraData) {
@@ -144,6 +181,9 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     @Override
     public void removed(final Player player) {
         this.finishEditing(null);
+        if (this.access != null) {
+            this.settlePendingFilter();
+        }
         if (this.access instanceof final VaultAccess.Worn worn && !player.level().isClientSide()) {
             VaultAccess.Worn.closed(worn);
         }
@@ -210,6 +250,22 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.cutInput = access != null ? new VaultCuttingInput(access, this::updateCuttingResult) : new SimpleContainer(1);
         this.addSlot(new CutInputSlot());
         this.addSlot(new CutResultSlot());
+        this.addSlot(new Slot(this.pendingFilter, 0, -10000, -10000) {
+            @Override
+            public boolean isActive() {
+                return false;
+            }
+
+            @Override
+            public boolean mayPlace(final ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean mayPickup(final Player player) {
+                return false;
+            }
+        });
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -242,6 +298,32 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             @Override
             public int get() {
                 return access != null ? PortAVaultMenu.this.cutCount & 0xFFFF : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+        this.compactions = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? VaultCompacting.compactions(access.vaultKey()) & 0xFFFF : this.value;
+            }
+
+            @Override
+            public void set(final int value) {
+                this.value = value;
+            }
+        });
+        this.pendingTargetSlot = this.addDataSlot(new DataSlot() {
+            private int value;
+
+            @Override
+            public int get() {
+                return access != null ? PortAVaultMenu.this.pendingTarget.ordinal() : this.value;
             }
 
             @Override
@@ -312,7 +394,11 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.access != null && id >= CUTTING_CLEAR_BUTTON && id <= CUTTING_REFILL_BUTTON) {
             return this.cuttingButton(id);
         }
-        if (this.access != null && id >= CUTTING_RECIPE_BUTTON) {
+        if (this.access != null && (id >= COMPACTING_TWO_BUTTON && id < COMPACTING_REMOVE_BUTTON + VaultCompactingData.FILTERS
+                || id >= COMPACTING_MOVE_BUTTON && id < COMPACTING_EDIT_BUTTON + VaultCompactingData.FILTERS)) {
+            return this.compactingButton(id);
+        }
+        if (this.access != null && id >= CUTTING_RECIPE_BUTTON && id < COMPACTING_MOVE_BUTTON) {
             return this.selectCuttingRecipe(id - CUTTING_RECIPE_BUTTON);
         }
         if (this.access == null || id < 0 || id >= VaultUpgrades.SLOTS) {
@@ -818,9 +904,225 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.updateCuttingResult();
     }
 
+    //#region // --- COMPACTING UPGRADE --- //
+    public boolean compactingOn() {
+        if (this.access == null) {
+            final int slot = this.compactingUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCompactingUpgradeItem.slotIn(upgrades);
+        return slot >= 0 && upgrades.isOn(slot);
+    }
+
+    public void setCompactingVisible(final boolean visible) {
+        this.compactingVisible = visible;
+    }
+
+    public int compactingUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultCompactingUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public VaultCompactingData compactingData() {
+        final int slot = this.compactingUpgradeSlot();
+        return slot < 0 ? VaultCompactingData.DEFAULT : VaultCompactingUpgradeItem.data(this.upgrade(slot));
+    }
+
+    private void setCompactingData(final VaultCompactingData data) {
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCompactingUpgradeItem.slotIn(upgrades);
+        if (slot >= 0) {
+            this.access.setUpgrades(upgrades.with(slot, VaultCompactingUpgradeItem.withData(upgrades.items().get(slot), data)));
+            this.access.vaultChanged();
+        }
+    }
+
+    private boolean compactingButton(final int id) {
+        if (!this.compactingOn()) {
+            return false;
+        }
+        final VaultCompactingData data = this.compactingData();
+        if (isFilterButton(id)) {
+            return this.filterButton(FilterTarget.COMPACTING, id);
+        }
+        switch (id) {
+            case COMPACTING_TWO_BUTTON -> this.setCompactingData(data.toggledTwoByTwoOnly());
+            case COMPACTING_REVERSIBLE_BUTTON -> this.setCompactingData(data.toggledOnlyReversible());
+            case COMPACTING_AUTO_BUTTON -> this.setCompactingData(data.cycledAuto(false));
+            case COMPACTING_AUTO_BACK_BUTTON -> this.setCompactingData(data.cycledAuto(true));
+            case COMPACTING_NOW_BUTTON -> {
+                if (data.auto() != VaultCompactingData.Auto.OFF) {
+                    return false;
+                }
+                VaultCompacting.compactAll(this.access, this.player.level());
+                this.access.vaultChanged();
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public int compactions() {
+        return this.compactions.get();
+    }
+
     public int cuts() {
         return this.cuts.get();
     }
+    //#endregion
+
+    //#region // --- FILTER LISTS --- //
+    private static boolean isFilterButton(final int id) {
+        return id >= COMPACTING_CONFIRM_BUTTON && id <= COMPACTING_BOX_BUTTON
+                || id >= COMPACTING_REMOVE_BUTTON && id < COMPACTING_REMOVE_BUTTON + VaultCompactingData.FILTERS
+                || id >= COMPACTING_MOVE_BUTTON && id < COMPACTING_EDIT_BUTTON + VaultCompactingData.FILTERS;
+    }
+
+    public List<ItemStack> filters(final FilterTarget target) {
+        final ItemContainerContents filters = switch (target) {
+            case COMPACTING -> this.compactingData().filters();
+        };
+        return filters.nonEmptyStream().map(ItemStack::copy).toList();
+    }
+
+    private void setFilters(final FilterTarget target, final List<ItemStack> filters) {
+        final ItemContainerContents contents = ItemContainerContents.fromItems(filters);
+        switch (target) {
+            case COMPACTING -> this.setCompactingData(this.compactingData().withFilters(contents));
+        }
+    }
+
+    private boolean filterButton(final FilterTarget target, final int id) {
+        if (target != this.pendingTarget) {
+            this.settlePendingFilter();
+            this.pendingTarget = target;
+        }
+        if (id >= COMPACTING_EDIT_BUTTON) {
+            return this.editFilter(target, id - COMPACTING_EDIT_BUTTON);
+        }
+        if (id >= COMPACTING_MOVE_BUTTON) {
+            return this.moveFilter(target, (id - COMPACTING_MOVE_BUTTON) / 4, (id - COMPACTING_MOVE_BUTTON) % 4);
+        }
+        if (id >= COMPACTING_REMOVE_BUTTON) {
+            return this.removeFilter(target, id - COMPACTING_REMOVE_BUTTON);
+        }
+        return switch (id) {
+            case COMPACTING_CONFIRM_BUTTON -> this.confirmFilter(target);
+            case COMPACTING_BOX_BUTTON -> this.swapPendingFilter();
+            case COMPACTING_CLEAR_BUTTON -> {
+                for (final ItemStack filter : this.filters(target)) {
+                    this.player.getInventory().placeItemBackInInventory(filter);
+                }
+                if (!this.pendingFilter.getItem(0).isEmpty()) {
+                    this.player.getInventory().placeItemBackInInventory(this.pendingFilter.removeItemNoUpdate(0));
+                }
+                this.editingFilter = -1;
+                this.setFilters(target, List.of());
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    private void settlePendingFilter() {
+        if (this.pendingFilter.getItem(0).isEmpty()) {
+            this.editingFilter = -1;
+        } else if (this.editingFilter >= 0) {
+            this.confirmFilter(this.pendingTarget);
+        } else {
+            this.player.getInventory().placeItemBackInInventory(this.pendingFilter.removeItemNoUpdate(0));
+        }
+    }
+
+    public ItemStack pendingFilter() {
+        return this.pendingFilter.getItem(0);
+    }
+
+    public ItemStack pendingFilter(final FilterTarget target) {
+        final FilterTarget[] targets = FilterTarget.values();
+        return targets[Math.floorMod(this.pendingTargetSlot.get(), targets.length)] == target ? this.pendingFilter.getItem(0) : ItemStack.EMPTY;
+    }
+
+    private boolean swapPendingFilter() {
+        final ItemStack carried = this.getCarried();
+        final ItemStack pending = this.pendingFilter.getItem(0);
+        if (carried.isEmpty() && !pending.isEmpty()) {
+            this.setCarried(this.pendingFilter.removeItemNoUpdate(0));
+            return true;
+        }
+        if (!(carried.getItem() instanceof FilterItem)) {
+            return false;
+        }
+        if (pending.isEmpty()) {
+            this.pendingFilter.setItem(0, carried.split(1));
+            this.setCarried(carried);
+            return true;
+        }
+        if (carried.getCount() != 1) {
+            return false;
+        }
+        this.pendingFilter.setItem(0, carried);
+        this.setCarried(pending);
+        return true;
+    }
+
+    private boolean editFilter(final FilterTarget target, final int index) {
+        final List<ItemStack> filters = new ArrayList<>(this.filters(target));
+        if (index < 0 || index >= filters.size() || !this.pendingFilter.getItem(0).isEmpty()) {
+            return false;
+        }
+        this.pendingFilter.setItem(0, filters.remove(index));
+        this.editingFilter = index;
+        this.setFilters(target, filters);
+        return true;
+    }
+
+    private boolean confirmFilter(final FilterTarget target) {
+        final List<ItemStack> filters = new ArrayList<>(this.filters(target));
+        final int at = this.editingFilter;
+        this.editingFilter = -1;
+        if (this.pendingFilter.getItem(0).isEmpty() || filters.size() >= VaultCompactingData.FILTERS) {
+            return true;
+        }
+        filters.add(at < 0 ? filters.size() : Math.min(at, filters.size()), this.pendingFilter.removeItemNoUpdate(0));
+        this.setFilters(target, filters);
+        return true;
+    }
+
+    private boolean moveFilter(final FilterTarget target, final int index, final int move) {
+        final List<ItemStack> filters = new ArrayList<>(this.filters(target));
+        if (index < 0 || index >= filters.size()) {
+            return false;
+        }
+        final ItemStack filter = filters.remove(index);
+        final int to = switch (move) {
+            case MOVE_UP -> Math.max(0, index - 1);
+            case MOVE_DOWN -> Math.min(filters.size(), index + 1);
+            case MOVE_TOP -> 0;
+            default -> filters.size();
+        };
+        filters.add(to, filter);
+        this.setFilters(target, filters);
+        return true;
+    }
+
+    private boolean removeFilter(final FilterTarget target, final int index) {
+        final List<ItemStack> filters = new ArrayList<>(this.filters(target));
+        if (index < 0 || index >= filters.size()) {
+            return false;
+        }
+        this.player.getInventory().placeItemBackInInventory(filters.remove(index));
+        this.setFilters(target, filters);
+        return true;
+    }
+    //#endregion
 
     private class CutInputSlot extends Slot {
         CutInputSlot() {

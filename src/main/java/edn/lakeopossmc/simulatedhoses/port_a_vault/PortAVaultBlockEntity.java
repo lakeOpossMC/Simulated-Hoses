@@ -39,6 +39,9 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -239,6 +242,13 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
             return;
         }
         this.tickOpen();
+        if (VaultCompacting.compactedSinceSound(this) && this.level instanceof final ServerLevel serverLevel) {
+            final Vec3 at = Vec3.atCenterOf(this.worldPosition);
+            PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(this.worldPosition), new PortAVaultPackets.PressSound(at.x, at.y, at.z));
+        }
+        if (this.level.getGameTime() % VaultCompacting.PERIOD == 0) {
+            VaultCompacting.periodic(this, this.level);
+        }
         final boolean powered = this.getBlockState().getValue(PortAVaultBlock.POWERED);
         if (this.discharging) {
             if (!powered || this.charge <= 0 || this.turnedByOther()) {
@@ -399,7 +409,13 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
     //#region // --- STORAGE --- //
     @Override
     public VaultStorage vaultStorage() {
-        return this.storage;
+        return this.storage.onInsert(this::compactInserted);
+    }
+
+    private void compactInserted(final ItemStack variant) {
+        if (this.level != null && !this.level.isClientSide) {
+            VaultCompacting.onInsert(this, this.level, variant);
+        }
     }
 
     @Override
