@@ -58,7 +58,7 @@ public record VaultUpgrades(List<ItemStack> items, int enabled) {
     }
 
     public boolean showsTab(final int slot) {
-        return this.isOn(slot) && this.items.get(slot).getItem() instanceof final VaultUpgradeItem upgrade && upgrade.hasTab();
+        return this.isOn(slot) && this.items.get(slot).getItem() instanceof VaultUpgradeItem;
     }
 
     @Override

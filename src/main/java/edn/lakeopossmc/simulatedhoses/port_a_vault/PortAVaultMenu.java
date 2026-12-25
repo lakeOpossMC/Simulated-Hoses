@@ -194,7 +194,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     }
 
     public boolean showsTab(final int slot) {
-        return this.isUpgradeOn(slot) && this.upgrade(slot).getItem() instanceof final VaultUpgradeItem upgrade && upgrade.hasTab();
+        return this.isUpgradeOn(slot) && this.upgrade(slot).getItem() instanceof VaultUpgradeItem;
     }
 
     public ItemStack appearance() {

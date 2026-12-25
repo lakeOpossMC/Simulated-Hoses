@@ -1,8 +1,5 @@
 package edn.lakeopossmc.simulatedhoses;
 
-import java.util.stream.IntStream;
-import java.util.List;
-import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
@@ -60,10 +57,6 @@ public final class HoseItems {
             "port_a_vault",
             () -> new PortAVaultItem(HoseBlocks.PORT_A_VAULT.get(), new Item.Properties().stacksTo(1).attributes(PortAVaultItem.armor()))
     );
-
-    public static final List<DeferredItem<VaultUpgradeItem>> PORT_A_VAULT_UPGRADES = IntStream.rangeClosed(1, 7)
-            .mapToObj(i -> ITEMS.register("port_a_vault_upgrade_" + i, () -> new VaultUpgradeItem(new Item.Properties(), i <= 4)))
-            .toList();
 
     public static final DeferredItem<SuperSoakerItem> SUPER_SOAKER = ITEMS.register(
             "super_soaker",
