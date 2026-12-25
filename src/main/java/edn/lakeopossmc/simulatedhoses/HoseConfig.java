@@ -17,6 +17,11 @@ public final class HoseConfig {
     public static final ModConfigSpec.DoubleValue AUGER_INSTANT_SNAP_FORCE;
     public static final ModConfigSpec.IntValue AUGER_SNAP_DELAY;
 
+    public static final ModConfigSpec.IntValue VAULT_MAX_DURATION;
+    public static final ModConfigSpec.IntValue VAULT_MIN_DURATION;
+    public static final ModConfigSpec.IntValue VAULT_MAX_STRESS;
+    public static final ModConfigSpec.IntValue VAULT_MIN_STRESS;
+
     static {
         final ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         CONNECTOR_SELF_ASSEMBLY = builder
@@ -56,6 +61,28 @@ public final class HoseConfig {
                 .comment("Ticks an auger must pull past augerSnapForce before its clamp snaps off.")
                 .translation("simulatedhoses.config.augerSnapDelay")
                 .defineInRange("augerSnapDelay", 5, 0, 200);
+        builder.pop();
+
+        builder.comment("The Port-a-Vault's stress battery. Each generator speed sits on an even curve between these values,",
+                        "from the slowest speed (8 RPM) to the fastest (256 RPM).")
+                .translation("simulatedhoses.config.port_a_vault")
+                .push("portAVault");
+        VAULT_MAX_DURATION = builder
+                .comment("Seconds a full vault runs at the slowest speed.")
+                .translation("simulatedhoses.config.vaultMaxDuration")
+                .defineInRange("maxDuration", 180, 1, 3600);
+        VAULT_MIN_DURATION = builder
+                .comment("Seconds a full vault runs at the fastest speed.")
+                .translation("simulatedhoses.config.vaultMinDuration")
+                .defineInRange("minDuration", 10, 1, 3600);
+        VAULT_MAX_STRESS = builder
+                .comment("Stress (SU) a vault gives at the slowest speed.")
+                .translation("simulatedhoses.config.vaultMaxStress")
+                .defineInRange("maxStress", 2048, 1, 1_000_000);
+        VAULT_MIN_STRESS = builder
+                .comment("Stress (SU) a vault gives at the fastest speed.")
+                .translation("simulatedhoses.config.vaultMinStress")
+                .defineInRange("minStress", 256, 1, 1_000_000);
         builder.pop();
         SPEC = builder.build();
     }

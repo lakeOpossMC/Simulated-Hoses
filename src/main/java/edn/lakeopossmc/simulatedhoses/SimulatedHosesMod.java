@@ -5,6 +5,7 @@ import com.simibubi.create.api.stress.BlockStressValues;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import dev.ryanhcode.sable.platform.SableEventPlatform;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import edn.lakeopossmc.simulatedhoses.auger.AugerStress;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerBreakPacket;
 import edn.lakeopossmc.simulatedhoses.auger.FlexibleAugerPacket;
@@ -103,6 +104,7 @@ public class SimulatedHosesMod {
         NeoForge.EVENT_BUS.addListener(PlantFoodCoating::onStartTracking);
         NeoForge.EVENT_BUS.addListener(HoseCarryPose::onLogin);
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(PortAVaultItem::onEquipmentChange);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ConnectorMagnetizing::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(FluidBacktanks::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(StowedSoakers::onPlayerTick);

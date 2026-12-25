@@ -80,9 +80,24 @@
   "gui.simulatedhoses.link_frequency.confirm_reset": "Click again to confirm.",
   "gui.simulatedhoses.link_frequency.confirm": "Save & Exit",
 
+
+
+
+
+
+
+
+  "simulatedhoses.gui.port_a_vault.speed_setting": "Generator Speed",
+
   "simulatedhoses.goggles.flow": "%smB/t",
   "simulatedhoses.goggles.fluid_stats": "Fluid Stats:",
   "simulatedhoses.goggles.fluid_pressure": "Fluid Pressure:",
+
+  "simulatedhoses.goggles.stored_stress_stats": "Stored Stress Stats:",
+  "simulatedhoses.goggles.charge_progress": "Charge Progress",
+  "simulatedhoses.goggles.stress_output": "Stress Output",
+  "simulatedhoses.goggles.speed_output": "Speed Output",
+  "simulatedhoses.goggles.remaining": "Remaining",
 
   "subtitles.simulatedhoses.funnel_gulp": "Funnel gulps",
   "subtitles.simulatedhoses.funnel_clog": "Funnel strains",
@@ -91,6 +106,11 @@
   "subtitles.simulatedhoses.clamp_snap": "Clamp snaps off",
 
   "simulatedhoses.config.connectorSelfAssembly": "Connector Self-Assembly",
+  "simulatedhoses.config.port_a_vault": "Port-a-Vault",
+  "simulatedhoses.config.vaultMaxDuration": "Max Duration (seconds)",
+  "simulatedhoses.config.vaultMinDuration": "Min Duration (seconds)",
+  "simulatedhoses.config.vaultMaxStress": "Max Stress (SU)",
+  "simulatedhoses.config.vaultMinStress": "Min Stress (SU)",
   "simulatedhoses.config.clamps": "Clamps",
   "simulatedhoses.config.clampsSnap": "Clamps Snap Off",
   "simulatedhoses.config.hoseSnapStretch": "Hose Snap Stretch (%)",
@@ -99,4 +119,5 @@
   "simulatedhoses.config.augerSnapForce": "Auger Snap Force",
   "simulatedhoses.config.augerInstantSnapForce": "Auger Instant Snap Force",
   "simulatedhoses.config.augerSnapDelay": "Auger Snap Delay (ticks)"
+
 }

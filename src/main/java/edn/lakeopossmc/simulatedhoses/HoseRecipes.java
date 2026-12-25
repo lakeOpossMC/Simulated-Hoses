@@ -2,6 +2,7 @@ package edn.lakeopossmc.simulatedhoses;
 
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankDyeingRecipe;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampDyeingRecipe;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultDyeingRecipe;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankRecipe;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidKeepingSmithingRecipe;
 import edn.lakeopossmc.simulatedhoses.items.SuperSoakerDyeingRecipe;
@@ -30,6 +31,9 @@ public final class HoseRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<ClampDyeingRecipe>> CLAMP_DYEING =
             SERIALIZERS.register("clamp_dyeing", () -> new SimpleCraftingRecipeSerializer<>(ClampDyeingRecipe::new));
+
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<PortAVaultDyeingRecipe>> PORT_A_VAULT_DYEING =
+            SERIALIZERS.register("port_a_vault_dyeing", () -> new SimpleCraftingRecipeSerializer<>(PortAVaultDyeingRecipe::new));
 
     private HoseRecipes() {
     }

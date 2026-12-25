@@ -1,7 +1,7 @@
 {
-  "parent": "simulatedhoses:block/port_a_vault",
+  "parent": "simulatedhoses:block/port_a_vault/port_a_vault",
   "textures": {
-    "1": "simulatedhoses:block/port_a_vault/dyed/portavault_black",
-    "particle": "simulatedhoses:block/port_a_vault/dyed/portavault_black"
+    "1": "simulatedhoses:block/port_a_vault/dyed/port_a_vault_black",
+    "particle": "simulatedhoses:block/port_a_vault/dyed/port_a_vault_black"
   }
 }

@@ -20,9 +20,7 @@
               "source": "block_entity",
               "include": [
                 "simulatedhoses:vault_charge",
-                "simulatedhoses:vault_contents",
-                "simulatedhoses:vault_owner",
-                "simulatedhoses:vault_locked"
+                "simulatedhoses:vault_settings"
               ]
             }
           ]

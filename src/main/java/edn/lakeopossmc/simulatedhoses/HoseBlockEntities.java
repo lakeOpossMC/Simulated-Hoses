@@ -10,6 +10,7 @@ import edn.lakeopossmc.simulatedhoses.blocks.HoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.HoseWinchBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticHoseConnectorBlockEntity;
 import edn.lakeopossmc.simulatedhoses.blocks.PressureNozzleBlockEntity;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -100,6 +101,13 @@ public final class HoseBlockEntities {
                             (pos, state) -> new FluidBacktankBlockEntity(HoseBlockEntities.FLUID_BACKTANK.get(), pos, state),
                             HoseBlocks.COPPER_FLUID_BACKTANK.get(), HoseBlocks.NETHERITE_FLUID_BACKTANK.get(),
                             HoseBlocks.NETHERITE_DUAL_FLUID_BACKTANK.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortAVaultBlockEntity>> PORT_A_VAULT =
+            BLOCK_ENTITY_TYPES.register(
+                    "port_a_vault",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new PortAVaultBlockEntity(HoseBlockEntities.PORT_A_VAULT.get(), pos, state),
+                            HoseBlocks.PORT_A_VAULT.get()).build(null));
 
     private HoseBlockEntities() {
     }

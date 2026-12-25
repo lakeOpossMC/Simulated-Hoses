@@ -13,6 +13,7 @@ import edn.lakeopossmc.simulatedhoses.blocks.HoseWinchBlock;
 import edn.lakeopossmc.simulatedhoses.blocks.MagneticHoseConnectorBlock;
 import edn.lakeopossmc.simulatedhoses.blocks.PressureNozzleBlock;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodBlock;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.PushReaction;
@@ -124,6 +125,16 @@ public final class HoseBlocks {
     public static final DeferredBlock<FluidBacktankBlock> NETHERITE_DUAL_FLUID_BACKTANK = BLOCKS.register(
             "netherite_dual_fluid_backtank",
             () -> new FluidBacktankBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.NETHERITE_BLOCK), 2, AllBlocks.NETHERITE_BACKTANK)
+    );
+
+    public static final DeferredBlock<PortAVaultBlock> PORT_A_VAULT = BLOCKS.register(
+            "port_a_vault",
+            () -> new PortAVaultBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion())
     );
 
     public static final DeferredBlock<PlantFoodBlock> PLANT_FOOD = BLOCKS.register(

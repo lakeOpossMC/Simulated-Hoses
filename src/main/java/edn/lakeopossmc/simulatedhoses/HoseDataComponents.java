@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
 import net.minecraft.world.item.DyeColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
@@ -64,6 +65,18 @@ public final class HoseDataComponents {
             COMPONENTS.registerComponentType(
                     "clamp_color",
                     builder -> builder.persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> VAULT_CHARGE =
+            COMPONENTS.registerComponentType(
+                    "vault_charge",
+                    builder -> builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultSettings>> VAULT_SETTINGS =
+            COMPONENTS.registerComponentType(
+                    "vault_settings",
+                    builder -> builder.persistent(VaultSettings.CODEC).networkSynchronized(VaultSettings.STREAM_CODEC)
             );
 
     private HoseDataComponents() {

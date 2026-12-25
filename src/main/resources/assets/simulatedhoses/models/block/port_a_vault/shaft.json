@@ -6,8 +6,8 @@
 		64
 	],
 	"textures": {
-		"1": "simulatedhoses:block/port_a_vault/portavault",
-		"particle": "simulatedhoses:block/port_a_vault/portavault"
+		"1": "simulatedhoses:block/port_a_vault/port_a_vault",
+		"particle": "simulatedhoses:block/port_a_vault/port_a_vault"
 	},
 	"elements": [
 		{

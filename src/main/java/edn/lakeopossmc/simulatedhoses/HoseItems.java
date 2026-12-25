@@ -1,5 +1,6 @@
 package edn.lakeopossmc.simulatedhoses;
 
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
@@ -50,7 +51,12 @@ public final class HoseItems {
     public static final DeferredItem<BlockItem> BRASS_FUNNEL_ATTACHMENT = ITEMS.registerSimpleBlockItem("brass_funnel_attachment", HoseBlocks.BRASS_FUNNEL_ATTACHMENT);
     public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_PORT = ITEMS.registerSimpleBlockItem("flexible_auger_port", HoseBlocks.FLEXIBLE_AUGER_PORT);
     public static final DeferredItem<BlockItem> FLEXIBLE_AUGER_REAR_PORT = ITEMS.registerSimpleBlockItem("flexible_auger_rear_port", HoseBlocks.FLEXIBLE_AUGER_REAR_PORT);
-    public static final DeferredItem<BlockItem> PRESSURE_NOZZLE = ITEMS.registerSimpleBlockItem("pressure_nozzle", HoseBlocks.PRESSURE_NOZZLE);
+    public static final DeferredItem<BlockItem> PRESSURE_NOZZLE = ITEMS.<BlockItem>register("pressure_nozzle", () -> new DyeablePlacingBlockItem(HoseBlocks.PRESSURE_NOZZLE.get(), new Item.Properties()));
+
+    public static final DeferredItem<PortAVaultItem> PORT_A_VAULT = ITEMS.register(
+            "port_a_vault",
+            () -> new PortAVaultItem(HoseBlocks.PORT_A_VAULT.get(), new Item.Properties().stacksTo(1).attributes(PortAVaultItem.armor()))
+    );
 
     public static final DeferredItem<SuperSoakerItem> SUPER_SOAKER = ITEMS.register(
             "super_soaker",

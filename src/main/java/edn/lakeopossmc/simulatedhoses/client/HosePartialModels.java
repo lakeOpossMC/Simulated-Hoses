@@ -20,6 +20,7 @@ public final class HosePartialModels {
     public static final PartialModel BACKTANK_HOSE_KNOT = block("backtank_hose/knot");
     public static final PartialModel BACKTANK_HOSE_BAND = block("backtank_hose/band");
     public static final PartialModel HOSE_WINCH_COIL = block("hose_winch/coil");
+    public static final PartialModel PORT_A_VAULT_SHAFT = block("port_a_vault/shaft");
     public static final PartialModel QUICK_CONNECT_EXTENDER = block("fluid_quick_connect/extender");
     public static final PartialModel QUICK_CONNECT_EXTENDER_POWERED = block("fluid_quick_connect/extender_powered");
     public static final PartialModel QUICK_CONNECT_PORT = block("fluid_quick_connect/port");

@@ -9,6 +9,7 @@ import edn.lakeopossmc.simulatedhoses.HoseParticles;
 import edn.lakeopossmc.simulatedhoses.SimulatedHosesMod;
 import edn.lakeopossmc.simulatedhoses.clamp.ClampColors;
 import net.minecraft.client.renderer.item.ItemProperties;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import net.minecraft.world.item.Item;
 import edn.lakeopossmc.simulatedhoses.backtank.StowedSoakers;
 import edn.lakeopossmc.simulatedhoses.fluids.PlantFoodCoating;
@@ -24,7 +25,6 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -37,6 +37,8 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultLayer;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultRenderer;
 
 // --- CLIENT SETUP --- //
 // * Only ever touched on the client, keeps render classes off dedicated servers
@@ -53,7 +55,9 @@ public final class HoseClient {
         HosePartialModels.init();
         DyeFluidsClient.init(modEventBus);
         modEventBus.addListener(HoseClient::registerRenderers);
-        modEventBus.addListener((RegisterMenuScreensEvent event) -> event.register(HoseMenuTypes.LINK_FREQUENCY.get(), LinkFrequencyScreen::new));
+        modEventBus.addListener((RegisterMenuScreensEvent event) -> {
+            event.register(HoseMenuTypes.LINK_FREQUENCY.get(), LinkFrequencyScreen::new);
+        });
         // * The sprites registered here only serve /particle
         modEventBus.addListener((RegisterParticleProvidersEvent event) -> {
             event.registerSpriteSet(HoseParticles.FLUID_SPRAY.get(), FluidSprayParticle::provider);
@@ -66,6 +70,8 @@ public final class HoseClient {
         modEventBus.addListener(SuperSoakerClient::registerExtensions);
         modEventBus.addListener(FluidBacktankRendering::registerExtensions);
         modEventBus.addListener(BacktankHoseRenderer::addLayers);
+        modEventBus.addListener((final EntityRenderersEvent.RegisterLayerDefinitions event) -> PortAVaultLayer.registerLayerDefinitions(event));
+        modEventBus.addListener((final EntityRenderersEvent.AddLayers event) -> PortAVaultLayer.addLayers(event));
         modEventBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(
                 (ResourceManagerReloadListener) manager -> {
                     PlantFoodVisionFilter.invalidate();
@@ -78,6 +84,8 @@ public final class HoseClient {
         // * Hold use with an empty hand to carry a connector
         modEventBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
             PlantFoodClient.setRenderLayers();
+            ItemProperties.register(HoseItems.PORT_A_VAULT.get(), SimulatedHosesMod.asResource("color"),
+                    (stack, level, entity, seed) -> PortAVaultItem.color(stack).ordinal() / 100.0F);
             for (final Item clamp : List.of(HoseItems.CLAMP.get(), HoseItems.LARGE_CLAMP.get())) {
                 ItemProperties.register(clamp, SimulatedHosesMod.asResource("color"), (stack, level, entity, seed) -> ClampColors.modelIndex(ClampColors.of(stack)));
             }
@@ -147,6 +155,7 @@ public final class HoseClient {
         event.registerBlockEntityRenderer(HoseBlockEntities.MAGNETIC_AUGER_CONNECTOR.get(), FlexibleAugerConnectorRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.FUNNEL_ATTACHMENT.get(), FunnelAttachmentRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.PRESSURE_NOZZLE.get(), PressureNozzleRenderer::new);
+        event.registerBlockEntityRenderer(HoseBlockEntities.PORT_A_VAULT.get(), PortAVaultRenderer::new);
         event.registerBlockEntityRenderer(HoseBlockEntities.FLUID_BACKTANK.get(), backtankRenderer());
     }
 
