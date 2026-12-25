@@ -44,6 +44,7 @@ public final class HoseSimulatedTab {
         addItem(HoseItems.ANDESITE_FUNNEL_ATTACHMENT.get());
         addItem(HoseItems.BRASS_FUNNEL_ATTACHMENT.get());
         addItem(HoseItems.PORT_A_VAULT.get());
+        addItem(HoseItems.PORT_A_VAULT_CRAFTING_UPGRADE.get());
         addItem(HoseItems.FLEXIBLE_AUGER.get());
         addItem(HoseItems.PLANT_FOOD_BUCKET.get());
         addDyeBuckets();

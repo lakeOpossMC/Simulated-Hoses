@@ -12,6 +12,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
+import net.minecraft.world.item.crafting.Ingredient;
 
 // --- PORT-A-VAULT PACKETS --- //
 public final class PortAVaultPackets {
@@ -21,6 +22,7 @@ public final class PortAVaultPackets {
                 .playToClient(Contents.TYPE, Contents.CODEC, PortAVaultPackets::onContents)
                 .playToServer(Click.TYPE, Click.CODEC, PortAVaultPackets::onClick)
                 .playToServer(Category.TYPE, Category.CODEC, PortAVaultPackets::onCategory)
+                .playToServer(FillCrafting.TYPE, FillCrafting.CODEC, PortAVaultPackets::onFillCrafting)
                 .playToServer(OpenWorn.TYPE, OpenWorn.CODEC, (packet, context) -> PortAVaultItem.openWorn(context.player()))
                 .playToServer(WornHatch.TYPE, WornHatch.CODEC, (packet, context) -> {
                     if (context.player() instanceof final ServerPlayer player) {
@@ -63,6 +65,27 @@ public final class PortAVaultPackets {
         if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()
                 && packet.action() >= 0 && packet.action() < PortAVaultMenu.CategoryAction.values().length) {
             menu.handleCategory(PortAVaultMenu.CategoryAction.values()[packet.action()], packet.index(), packet.toEnd(), packet.name());
+        }
+    }
+
+    private static void onFillCrafting(final FillCrafting packet, final IPayloadContext context) {
+        if (context.player().containerMenu instanceof final PortAVaultMenu menu && menu.containerId == packet.containerId()) {
+            menu.fillCraftingGrid(packet.ingredients(), packet.max());
+            menu.broadcastChanges();
+        }
+    }
+
+    public record FillCrafting(int containerId, List<Ingredient> ingredients, boolean max) implements CustomPacketPayload {
+        public static final Type<FillCrafting> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_fill_crafting"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FillCrafting> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FillCrafting::containerId,
+                Ingredient.CONTENTS_STREAM_CODEC.apply(ByteBufCodecs.list(9)), FillCrafting::ingredients,
+                ByteBufCodecs.BOOL, FillCrafting::max,
+                FillCrafting::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 

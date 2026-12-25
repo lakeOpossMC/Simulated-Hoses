@@ -12,6 +12,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultMenu;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultContents;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingUpgradeItem;
 import com.simibubi.create.AllSoundEvents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSettings;
 import com.mojang.blaze3d.platform.Window;
@@ -158,6 +159,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private final LerpedFloat categoryScroll = LerpedFloat.linear().startWithValue(0);
     @Nullable
     private SideTab openLeftTab;
+    private SideTab openRightTab;
     @Nullable
     private EditBox categoryName;
     private final Set<Integer> hiddenCategories = new HashSet<>();
@@ -167,12 +169,36 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private List<Line> cachedLines = List.of();
 
     private enum SideTab {
-        SETTINGS, CATEGORIES
+        SETTINGS, CATEGORIES, CRAFTING
     }
 
     private static final SideTab[] LEFT_TABS = {SideTab.SETTINGS, SideTab.CATEGORIES};
+    private final LerpedFloat craftingSlide = LerpedFloat.linear().startWithValue(0);
     private static final float SLIDE_SNAP = 0.01F;
     private static final float JEI_RELEASE = 0.08F;
+    private static final ResourceLocation CRAFTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_crafting.png");
+    private static final int CRAFTING_HEIGHT = 109;
+    private static final int CRAFTING_BUTTON_Y = 85;
+    private static final int CRAFTING_SETTINGS_X = 8;
+    private static final int CRAFTING_SETTINGS_TOGGLE = -10;
+    private static final int[] CRAFTING_BUTTON_X = {69, 87, 105};
+    private static final int[] CRAFTING_BUTTONS = {PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CRAFTING_TARGET_BUTTON,
+            PortAVaultMenu.CRAFTING_REFILL_BUTTON};
+    private static final int CRAFTING_BUTTON_SIZE = 18;
+    private static final int TRASH_V = 112;
+    private static final int GREY_BUTTON_V = 134;
+    private enum ButtonState {
+        NORMAL, HOVER, PRESSED, TOGGLED, DISABLED
+    }
+    private record Icon(ResourceLocation texture, int u, int v, int width, int height, int x, int y) {
+    }
+    private static final Icon SETTINGS_ICON = new Icon(CRAFTING_TEXTURE, 3, 162, 11, 11, 4, 3);
+    private static final Icon TO_INVENTORY_ICON = new Icon(CRAFTING_TEXTURE, 17, 165, 13, 7, 2, 6);
+    private static final Icon TO_VAULT_ICON = new Icon(CRAFTING_TEXTURE, 33, 164, 14, 8, 2, 5);
+    private static final Icon REFILL_ICON = new Icon(CRAFTING_TEXTURE, 51, 163, 10, 10, 4, 4);
+    private boolean craftingSettingsOpen;
+    private int pressedCraftingButton = Integer.MIN_VALUE;
+    private boolean clearArmed;
     private boolean draggingBar;
     private String lastViewerText = "";
     private int emptyTicks;
@@ -215,6 +241,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 slide.setValue(slide.getChaseTarget());
             }
         }
+        if (this.openRightTab == SideTab.CRAFTING && !this.menu.craftingOn()) {
+            this.craftingSlide.chase(0, 0.4, Chaser.EXP);
+            this.openRightTab = null;
+        }
+        this.menu.setCraftingVisible(this.craftingShown());
         this.categoryScroll.tickChaser();
         if (this.categoryName != null) {
             this.categoryName.setEditable(this.categoriesShown());
@@ -377,15 +408,24 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         return line == null || line.isHeader() || column >= line.items().size() ? null : line.items().get(column);
     }
 
+    @Nullable
+    public ItemStack hoveredIngredient(final double mouseX, final double mouseY) {
+        final VaultContents.Entry entry = this.entryAt(this.lines(), mouseX, mouseY);
+        return entry == null ? null : entry.item();
+    }
     //#endregion
 
     //#region // --- DRAWING --- //
     @Override
     protected void renderBg(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.clearArmed && !isClearButton(this.footerButtonAt(mouseX, mouseY))) {
+            this.clearArmed = false;
+        }
         final int x = this.leftPos;
         final int y = this.topPos;
         this.renderSettings(graphics, partialTicks);
         this.renderCategories(graphics, partialTicks, mouseX, mouseY);
+        this.renderCrafting(graphics, partialTicks, mouseX, mouseY);
         graphics.blit(TEXTURE, x + PANEL_X, y, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
         for (final SideTab tab : LEFT_TABS) {
             graphics.blit(TEXTURE, x + LEFT_TAB_X, y + this.leftTabY(tab), SETTINGS_TAB_U, this.overLeftTab(tab, mouseX, mouseY) ? TAB_HOVER_V : TAB_V,
@@ -623,18 +663,31 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         return switch (tab) {
             case SETTINGS -> this.settings;
             case CATEGORIES -> this.categoriesSlide;
+            case CRAFTING -> this.craftingSlide;
         };
     }
 
+    private static boolean isLeft(final SideTab tab) {
+        return tab == SideTab.SETTINGS || tab == SideTab.CATEGORIES;
+    }
+
     private void toggleTab(final SideTab tab) {
-        final SideTab next = this.openLeftTab == tab ? null : tab;
-        if (this.openLeftTab == SideTab.CATEGORIES) {
+        final boolean left = isLeft(tab);
+        final SideTab current = left ? this.openLeftTab : this.openRightTab;
+        final SideTab next = current == tab ? null : tab;
+        if (current == SideTab.CATEGORIES) {
             this.stopEditingCategory();
         }
         for (final SideTab other : SideTab.values()) {
-            this.slide(other).chase(other == next ? 1 : 0, 0.4, Chaser.EXP);
+            if (isLeft(other) == left) {
+                this.slide(other).chase(other == next ? 1 : 0, 0.4, Chaser.EXP);
+            }
         }
-        this.openLeftTab = next;
+        if (left) {
+            this.openLeftTab = next;
+        } else {
+            this.openRightTab = next;
+        }
         this.playUiSound(SoundEvents.BOOK_PAGE_TURN, 1, 1);
     }
     //#endregion
@@ -667,6 +720,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     private Rect2i panelArea(final SideTab tab) {
+        if (tab == SideTab.CRAFTING) {
+            return new Rect2i(this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT, this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y, PortAVaultMenu.CRAFTING_WIDTH, CRAFTING_HEIGHT);
+        }
         if (tab == SideTab.SETTINGS) {
             final int left = this.settingsLeft(1.0F);
             return new Rect2i(left, this.topPos + SETTINGS_PANEL_Y, this.leftPos + SETTINGS_PANEL_RIGHT - left, SETTINGS_PANEL_HEIGHT);
@@ -867,10 +923,207 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
     //#endregion
 
+    //#region // --- UPGRADE PANELS --- //
+    private int rightPanelLeft(final LerpedFloat slide, final float partialTicks) {
+        return this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT - PortAVaultMenu.CRAFTING_WIDTH
+                + Math.round(PortAVaultMenu.CRAFTING_WIDTH * slide.getValue(partialTicks));
+    }
+
+    private boolean craftingShown() {
+        return this.openRightTab == SideTab.CRAFTING && this.craftingSlide.getValue() > 0.99F && this.menu.craftingOn();
+    }
+
+    public void openCraftingTab() {
+        if (this.openRightTab != SideTab.CRAFTING && this.menu.craftingOn()) {
+            this.toggleTab(SideTab.CRAFTING);
+        }
+    }
+
+    @Nullable
+    private SideTab footerPanel() {
+        return this.craftingShown() ? SideTab.CRAFTING : null;
+    }
+
+    private int[] footerButtons(final SideTab panel) {
+        return CRAFTING_BUTTONS;
+    }
+
+    private static int[] footerButtonX(final SideTab panel) {
+        return CRAFTING_BUTTON_X;
+    }
+
+    private static boolean isClearButton(final int button) {
+        return button == PortAVaultMenu.CRAFTING_CLEAR_BUTTON;
+    }
+
+    private boolean shiftsToVault(final SideTab panel) {
+        return this.menu.craftingData().shiftToVault();
+    }
+
+    private boolean refills(final SideTab panel) {
+        return this.menu.craftingData().refill();
+    }
+
+    private Icon footerIcon(final SideTab panel, final int button) {
+        return switch (button) {
+            case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> this.shiftsToVault(panel) ? TO_VAULT_ICON : TO_INVENTORY_ICON;
+            default -> REFILL_ICON;
+        };
+    }
+
+    private boolean footerToggled(final SideTab panel, final int button) {
+        return switch (button) {
+            case PortAVaultMenu.CRAFTING_REFILL_BUTTON -> this.refills(panel);
+            default -> false;
+        };
+    }
+
+    private void renderCrafting(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+        if (this.craftingSlide.getValue(partialTicks) <= 0.0F) {
+            return;
+        }
+        final int left = this.rightPanelLeft(this.craftingSlide, partialTicks);
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y;
+        graphics.blit(CRAFTING_TEXTURE, left, top, 0, 0, PortAVaultMenu.CRAFTING_WIDTH, CRAFTING_HEIGHT, 256, 256);
+        this.renderPanelTitle(graphics, "crafting", left, top);
+        this.renderFooter(graphics, SideTab.CRAFTING, left, top, mouseX, mouseY);
+    }
+
+    private void renderPanelTitle(final GuiGraphics graphics, final String key, final int left, final int top) {
+        final Component title = Component.translatable("simulatedhoses.gui.port_a_vault." + key);
+        graphics.drawString(this.font, title, left + PortAVaultMenu.CRAFTING_WIDTH / 2 - this.font.width(title) / 2, top + 4, CATEGORY_TITLE_COLOR, false);
+    }
+
+    private void renderFooter(final GuiGraphics graphics, final SideTab panel, final int left, final int top, final int mouseX, final int mouseY) {
+        final int hovered = this.footerPanel() == panel ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
+        final int by = top + CRAFTING_BUTTON_Y;
+        this.renderGreyButton(graphics, left + CRAFTING_SETTINGS_X, by, this.buttonState(CRAFTING_SETTINGS_TOGGLE, hovered, craftingSettingsOpen), SETTINGS_ICON);
+        if (!craftingSettingsOpen) {
+            return;
+        }
+        final int[] buttons = footerButtons(panel);
+        final int[] buttonX = footerButtonX(panel);
+        for (int i = 0; i < buttons.length; i++) {
+            final int button = buttons[i];
+            if (isClearButton(button)) {
+                final ButtonState trash = this.buttonState(button, hovered, false);
+                graphics.blit(CRAFTING_TEXTURE, left + buttonX[i], by, Math.min(trash.ordinal(), ButtonState.PRESSED.ordinal()) * CRAFTING_BUTTON_SIZE, TRASH_V,
+                        CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE, 256, 256);
+            } else {
+                this.renderGreyButton(graphics, left + buttonX[i], by, this.buttonState(button, hovered, this.footerToggled(panel, button)),
+                        this.footerIcon(panel, button));
+            }
+        }
+    }
+
+    private ButtonState buttonState(final int button, final int hovered, final boolean toggled) {
+        if (this.pressedCraftingButton == button && hovered == button) {
+            return ButtonState.PRESSED;
+        }
+        if (hovered == button) {
+            return ButtonState.HOVER;
+        }
+        return toggled ? ButtonState.TOGGLED : ButtonState.NORMAL;
+    }
+
+    private void renderGreyButton(final GuiGraphics graphics, final int x, final int y, final ButtonState state, final Icon icon) {
+        graphics.blit(icon.texture(), x, y, state.ordinal() * CRAFTING_BUTTON_SIZE, GREY_BUTTON_V, CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE,
+                256, 256);
+        graphics.blit(icon.texture(), x + icon.x(), y + icon.y(), icon.u(), icon.v(), icon.width(), icon.height(), 256, 256);
+    }
+
+    private int footerButtonAt(final double mouseX, final double mouseY) {
+        final SideTab panel = this.footerPanel();
+        if (panel == null) {
+            return Integer.MIN_VALUE;
+        }
+        final int left = this.leftPos + PortAVaultMenu.CRAFTING_PANEL_LEFT;
+        final int top = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + CRAFTING_BUTTON_Y;
+        if (mouseY < top || mouseY >= top + CRAFTING_BUTTON_SIZE) {
+            return Integer.MIN_VALUE;
+        }
+        if (mouseX >= left + CRAFTING_SETTINGS_X && mouseX < left + CRAFTING_SETTINGS_X + CRAFTING_BUTTON_SIZE) {
+            return CRAFTING_SETTINGS_TOGGLE;
+        }
+        final int[] buttons = footerButtons(panel);
+        for (int i = 0; i < buttons.length && craftingSettingsOpen; i++) {
+            final int bx = left + footerButtonX(panel)[i];
+            if (mouseX >= bx && mouseX < bx + CRAFTING_BUTTON_SIZE) {
+                return buttons[i];
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private List<Component> footerTooltip(final int button) {
+        final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
+        final String key = "simulatedhoses.gui.port_a_vault.";
+        final String own = key + "crafting_";
+        final List<Component> lines = new ArrayList<>();
+        switch (button) {
+            case CRAFTING_SETTINGS_TOGGLE -> {
+                lines.add(Component.translatable(key + (craftingSettingsOpen ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
+                lines.add(clickHint("click_to_toggle"));
+            }
+            case PortAVaultMenu.CRAFTING_CLEAR_BUTTON -> {
+                lines.add(Component.translatable(own + "clear").withStyle(HEADER_STYLE));
+                final String tip = this.clearArmed ? key + "crafting_clear_confirm" : own + "clear_tip";
+                for (final String line : Component.translatable(tip).getString().split("\\n")) {
+                    lines.add(Component.literal(line).withStyle(this.clearArmed ? ChatFormatting.RED : ChatFormatting.GRAY));
+                }
+            }
+            case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> {
+                lines.add(Component.translatable(key + "crafting_target", this.shiftsToVault(panel)
+                        ? Component.translatable(key + "target_vault").withStyle(ChatFormatting.GOLD)
+                        : Component.translatable(key + "target_inventory").withStyle(ChatFormatting.GRAY)).withStyle(HEADER_STYLE));
+                lines.add(clickHint("click_to_toggle"));
+            }
+            default -> {
+                lines.add(Component.translatable(key + "crafting_refill", onOff(this.refills(panel))).withStyle(HEADER_STYLE));
+                for (final String line : Component.translatable(own + "refill_tip").getString().split("\\n")) {
+                    lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+                }
+                lines.add(clickHint("click_to_toggle"));
+            }
+        }
+        return lines;
+    }
+
+    private static Component upgradeTabName(final ItemStack upgrade) {
+        final String key = "simulatedhoses.gui.port_a_vault.";
+        if (upgrade.getItem() instanceof VaultCraftingUpgradeItem) {
+            return Component.translatable(key + "crafting");
+        }
+        return upgrade.getHoverName();
+    }
+
+    //#region // --- RECIPE VIEWER CLICK AREAS --- //
+    public enum RecipeArea {
+        CRAFTING
+    }
+
+    public record RecipeClick(int x, int y, int width, int height, RecipeArea area) {
+    }
+
+    public List<RecipeClick> recipeClicks() {
+        final int x = PortAVaultMenu.CRAFTING_PANEL_LEFT;
+        final int y = PortAVaultMenu.CRAFTING_PANEL_Y;
+        if (this.craftingShown()) {
+            return List.of(new RecipeClick(x + 68, y + 40, 22, 15, RecipeArea.CRAFTING));
+        }
+        return List.of();
+    }
+    //#endregion
+
     private static Component onOff(final boolean on) {
         return Component.translatable("simulatedhoses.gui.port_a_vault." + (on ? "value_on" : "value_off"))
                 .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
+
+    private static Component clickHint(final String hint) {
+        return Component.translatable("simulatedhoses.gui.port_a_vault." + hint).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC);
+    }
+    //#endregion
 
     //#region // --- UPGRADES --- //
     private void renderUpgrades(final GuiGraphics graphics, final int x, final int y, final int mouseX, final int mouseY) {
@@ -1036,9 +1289,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
             return;
         }
+        final int footerButton = this.footerButtonAt(mouseX, mouseY);
+        if (footerButton != Integer.MIN_VALUE) {
+            final List<Component> lines = this.footerTooltip(footerButton);
+            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return;
+        }
         final int tab = this.tabAt(mouseX, mouseY);
         if (tab >= 0) {
-            graphics.renderTooltip(this.font, this.menu.upgrade(tab).getHoverName(), mouseX, mouseY);
+            graphics.renderTooltip(this.font, upgradeTabName(this.menu.upgrade(tab)), mouseX, mouseY);
             return;
         }
         if (this.overGauge(mouseX, mouseY)) {
@@ -1124,6 +1383,32 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final SideTab sideTab = button == 0 ? this.leftTabAt(mouseX, mouseY) : null;
         if (sideTab != null) {
             this.toggleTab(sideTab);
+            return true;
+        }
+        final int upgradeTab = button == 0 ? this.tabAt(mouseX, mouseY) : -1;
+        if (upgradeTab >= 0 && this.menu.upgrade(upgradeTab).getItem() instanceof VaultCraftingUpgradeItem) {
+            this.toggleTab(SideTab.CRAFTING);
+            return true;
+        }
+        final int craftingButton = button == 0 ? this.footerButtonAt(mouseX, mouseY) : Integer.MIN_VALUE;
+        if (craftingButton != Integer.MIN_VALUE) {
+            this.pressedCraftingButton = craftingButton;
+            final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
+            switch (craftingButton) {
+                case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!craftingSettingsOpen);
+                case PortAVaultMenu.CRAFTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
+                case PortAVaultMenu.CRAFTING_REFILL_BUTTON ->
+                        this.playToggleSound(!this.footerToggled(panel, craftingButton));
+                default -> this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
+            }
+            if (craftingButton == CRAFTING_SETTINGS_TOGGLE) {
+                craftingSettingsOpen = !craftingSettingsOpen;
+            } else if (isClearButton(craftingButton) && !this.clearArmed) {
+                this.clearArmed = true;
+            } else if (this.minecraft.gameMode != null) {
+                this.clearArmed = false;
+                this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, craftingButton);
+            }
             return true;
         }
         if (button == 0 && this.overCategoryConfirm(mouseX, mouseY)) {
@@ -1299,6 +1584,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button) {
+        this.pressedCraftingButton = Integer.MIN_VALUE;
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingBar) {
             this.draggingBar = false;
             if (this.minecraft.isWindowActive()) {

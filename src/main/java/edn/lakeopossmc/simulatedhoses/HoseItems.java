@@ -1,5 +1,6 @@
 package edn.lakeopossmc.simulatedhoses;
 
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCraftingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import com.simibubi.create.content.equipment.armor.BacktankItem;
 import edn.lakeopossmc.simulatedhoses.backtank.FluidBacktankItem;
@@ -57,6 +58,9 @@ public final class HoseItems {
             "port_a_vault",
             () -> new PortAVaultItem(HoseBlocks.PORT_A_VAULT.get(), new Item.Properties().stacksTo(1).attributes(PortAVaultItem.armor()))
     );
+
+    public static final DeferredItem<VaultCraftingUpgradeItem> PORT_A_VAULT_CRAFTING_UPGRADE = ITEMS.register("port_a_vault_crafting_upgrade",
+            () -> new VaultCraftingUpgradeItem(new Item.Properties()));
 
     public static final DeferredItem<SuperSoakerItem> SUPER_SOAKER = ITEMS.register(
             "super_soaker",

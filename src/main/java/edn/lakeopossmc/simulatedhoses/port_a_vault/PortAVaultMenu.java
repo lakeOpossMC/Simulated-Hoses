@@ -18,6 +18,17 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -25,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 // --- PORT-A-VAULT MENU --- //
 public class PortAVaultMenu extends AbstractContainerMenu {
@@ -64,6 +76,26 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     private List<ItemStack> categories;
     private int editingCategory = NOT_EDITING;
     private final SimpleContainer categoryEdit = new SimpleContainer(1);
+    public static final int CRAFTING_PANEL_LEFT = 215;
+    public static final int CRAFTING_PANEL_Y = 20;
+    public static final int CRAFTING_WIDTH = 132;
+    public static final int CRAFTING_GRID_X = CRAFTING_PANEL_LEFT + 8;
+    public static final int CRAFTING_GRID_Y = CRAFTING_PANEL_Y + 21;
+    public static final int CRAFTING_RESULT_X = CRAFTING_PANEL_LEFT + 102;
+    public static final int CRAFTING_RESULT_Y = CRAFTING_PANEL_Y + 40;
+    public static final int CRAFTING_GRID_SLOT = CATEGORY_SLOT + 1;
+    public static final int CRAFTING_RESULT_SLOT = CRAFTING_GRID_SLOT + VaultCraftingGrid.SIZE * VaultCraftingGrid.SIZE;
+    public static final int CRAFTING_CLEAR_BUTTON = 64;
+    public static final int CRAFTING_TARGET_BUTTON = 65;
+    public static final int CRAFTING_REFILL_BUTTON = 66;
+    private final CraftingContainer craftGrid;
+    private final ResultContainer craftResult = new ResultContainer();
+    @Nullable
+    private RecipeHolder<CraftingRecipe> lastRecipe;
+    @Nullable
+    private ItemContainerContents resultFor;
+    private boolean resultWasOn;
+    private boolean craftingVisible;
 
     // * Client side, opened by the server
     public PortAVaultMenu(final int id, final Inventory inventory, final RegistryFriendlyByteBuf extraData) {
@@ -143,6 +175,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             this.addSlot(new VaultUpgradeContainer.UpgradeSlot(upgrades, i, UPGRADE_X[i], UPGRADE_Y));
         }
         this.addSlot(new CategorySlot());
+        this.craftGrid = access != null ? new VaultCraftingGrid(access, this::updateCraftingResult)
+                : new TransientCraftingContainer(this, VaultCraftingGrid.SIZE, VaultCraftingGrid.SIZE);
+        for (int i = 0; i < VaultCraftingGrid.SIZE * VaultCraftingGrid.SIZE; i++) {
+            this.addSlot(new GridSlot(i));
+        }
+        this.addSlot(new CraftResultSlot());
         this.settings = this.addDataSlot(new DataSlot() {
             private int value = VaultSettings.DEFAULT.pack();
 
@@ -226,12 +264,317 @@ public class PortAVaultMenu extends AbstractContainerMenu {
             this.access.vaultChanged();
             return true;
         }
+        if (this.access != null && id >= CRAFTING_CLEAR_BUTTON && id <= CRAFTING_REFILL_BUTTON) {
+            return this.craftingButton(id);
+        }
         if (this.access == null || id < 0 || id >= VaultUpgrades.SLOTS) {
             return false;
         }
         this.access.setUpgrades(this.access.upgrades().toggled(id));
         this.access.vaultChanged();
         return true;
+    }
+    //#endregion
+
+    //#region // --- CRAFTING UPGRADE --- //
+    public boolean craftingOn() {
+        if (this.access == null) {
+            final int slot = this.craftingUpgradeSlot();
+            return slot >= 0 && this.isUpgradeOn(slot);
+        }
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCraftingUpgradeItem.slotIn(upgrades);
+        return slot >= 0 && upgrades.isOn(slot);
+    }
+
+    private boolean craftingUsable() {
+        return this.access == null ? this.craftingVisible && this.craftingOn() : this.craftingOn();
+    }
+
+    public void setCraftingVisible(final boolean visible) {
+        this.craftingVisible = visible;
+    }
+
+    public int craftingUpgradeSlot() {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.upgrade(i).getItem() instanceof VaultCraftingUpgradeItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public VaultCraftingData craftingData() {
+        final int slot = this.craftingUpgradeSlot();
+        return slot < 0 ? VaultCraftingData.DEFAULT : VaultCraftingUpgradeItem.data(this.upgrade(slot));
+    }
+
+    private void setCraftingData(final VaultCraftingData data) {
+        final VaultUpgrades upgrades = this.access.upgrades();
+        final int slot = VaultCraftingUpgradeItem.slotIn(upgrades);
+        if (slot >= 0) {
+            this.access.setUpgrades(upgrades.with(slot, VaultCraftingUpgradeItem.withData(upgrades.items().get(slot), data)));
+            this.access.vaultChanged();
+        }
+    }
+
+    private void updateCraftingResult() {
+        if (!(this.player instanceof final ServerPlayer serverPlayer) || !(this.craftGrid instanceof final VaultCraftingGrid grid)) {
+            return;
+        }
+        this.resultFor = grid.stored();
+        this.resultWasOn = this.craftingOn();
+        ItemStack result = ItemStack.EMPTY;
+        if (this.resultWasOn) {
+            final Level level = serverPlayer.level();
+            final CraftingInput input = grid.asCraftInput();
+            final Optional<RecipeHolder<CraftingRecipe>> found = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level, this.lastRecipe);
+            if (found.isPresent()) {
+                final RecipeHolder<CraftingRecipe> recipe = found.get();
+                this.lastRecipe = recipe;
+                if (this.craftResult.setRecipeUsed(level, serverPlayer, recipe)) {
+                    final ItemStack assembled = recipe.value().assemble(input, level.registryAccess());
+                    if (assembled.isItemEnabled(level.enabledFeatures())) {
+                        result = assembled;
+                    }
+                }
+            }
+        }
+        this.craftResult.setItem(0, result);
+    }
+
+    private void refillGrid(final List<ItemStack> before) {
+        if (this.access == null || !this.craftingData().refill()) {
+            return;
+        }
+        final VaultStorage storage = this.access.vaultStorage();
+        for (int i = 0; i < before.size(); i++) {
+            if (!before.get(i).isEmpty() && this.craftGrid.getItem(i).isEmpty()) {
+                final List<VaultSources.Taken> from = new ArrayList<>();
+                final ItemStack refill = VaultSources.take(storage, before.get(i), 1, from);
+                if (!refill.isEmpty()) {
+                    this.craftGrid.setItem(i, refill);
+                    this.noteSources(this.craftGrid, i, from);
+                }
+            }
+        }
+    }
+
+    private void noteSources(final Container container, final int slot, final List<VaultSources.Taken> from) {
+        if (container instanceof final VaultUpgradeInventory inventory) {
+            inventory.addSources(slot, from);
+        }
+    }
+
+    private void clearCraftingGrid() {
+        this.clearUpgradeInventory(this.craftGrid);
+    }
+
+    private void clearUpgradeInventory(final Container container) {
+        final VaultStorage storage = this.access.vaultStorage();
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            final ItemStack stack = container.getItem(i).copy();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (container instanceof final VaultUpgradeInventory inventory) {
+                for (final VaultSlotSource source : inventory.sources(i)) {
+                    stack.shrink(VaultSources.putBack(storage, source.source(), stack.copyWithCount(Math.min(source.count(), stack.getCount()))));
+                }
+            }
+            final ItemStack left = stack.copyWithCount(stack.getCount() - storage.insert(stack, stack.getCount(), false));
+            container.setItem(i, ItemStack.EMPTY);
+            if (!left.isEmpty()) {
+                this.player.getInventory().placeItemBackInInventory(left);
+            }
+        }
+        this.access.vaultChanged();
+    }
+
+    private boolean craftingButton(final int id) {
+        if (!this.craftingOn()) {
+            return false;
+        }
+        switch (id) {
+            case CRAFTING_CLEAR_BUTTON -> this.clearCraftingGrid();
+            case CRAFTING_TARGET_BUTTON -> this.setCraftingData(this.craftingData().toggledTarget());
+            case CRAFTING_REFILL_BUTTON -> this.setCraftingData(this.craftingData().toggledRefill());
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public void fillCraftingGrid(final List<Ingredient> ingredients, final boolean max) {
+        if (this.access == null || !this.craftingOn() || ingredients.size() > this.craftGrid.getContainerSize()) {
+            return;
+        }
+        this.clearCraftingGrid();
+        final VaultStorage storage = this.access.vaultStorage();
+        final ItemStack[] variants = new ItemStack[ingredients.size()];
+        for (int i = 0; i < ingredients.size(); i++) {
+            final Ingredient ingredient = ingredients.get(i);
+            if (ingredient.isEmpty()) {
+                continue;
+            }
+            ItemStack found = ItemStack.EMPTY;
+            for (final ItemStack stack : this.player.getInventory().items) {
+                if (!stack.isEmpty() && ingredient.test(stack)) {
+                    found = stack.copyWithCount(1);
+                    break;
+                }
+            }
+            if (found.isEmpty()) {
+                found = VaultSources.find(storage, ingredient);
+            }
+            if (found.isEmpty()) {
+                return;
+            }
+            variants[i] = found;
+        }
+        int sets = max ? Integer.MAX_VALUE : 1;
+        for (final ItemStack variant : variants) {
+            if (variant == null) {
+                continue;
+            }
+            int uses = 0;
+            for (final ItemStack other : variants) {
+                if (other != null && ItemStack.isSameItemSameComponents(other, variant)) {
+                    uses++;
+                }
+            }
+            final int available = this.inventoryCount(variant) + VaultSources.count(storage, variant);
+            sets = Math.min(sets, Math.min(variant.getMaxStackSize(), available / uses));
+        }
+        if (sets <= 0) {
+            return;
+        }
+        for (int i = 0; i < variants.length; i++) {
+            if (variants[i] == null) {
+                continue;
+            }
+            int got = this.takeFromInventory(variants[i], sets);
+            final List<VaultSources.Taken> from = new ArrayList<>();
+            if (got < sets) {
+                got += VaultSources.take(storage, variants[i], sets - got, from).getCount();
+            }
+            if (got > 0) {
+                this.craftGrid.setItem(i, variants[i].copyWithCount(got));
+                this.noteSources(this.craftGrid, i, from);
+            }
+        }
+        this.access.vaultChanged();
+    }
+
+    private int inventoryCount(final ItemStack variant) {
+        int count = 0;
+        for (final ItemStack stack : this.player.getInventory().items) {
+            if (ItemStack.isSameItemSameComponents(stack, variant)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private int takeFromInventory(final ItemStack variant, final int amount) {
+        int taken = 0;
+        for (final ItemStack stack : this.player.getInventory().items) {
+            if (taken >= amount) {
+                break;
+            }
+            if (ItemStack.isSameItemSameComponents(stack, variant)) {
+                final int take = Math.min(amount - taken, stack.getCount());
+                stack.shrink(take);
+                taken += take;
+            }
+        }
+        return taken;
+    }
+
+    private ItemStack quickCraft(final Player player, final Slot slot) {
+        if (!slot.mayPickup(player)) {
+            return ItemStack.EMPTY;
+        }
+        final ItemStack stack = slot.getItem();
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        final ItemStack copy = stack.copy();
+        stack.getItem().onCraftedBy(stack, player.level(), player);
+        if (this.craftingData().shiftToVault()) {
+            final VaultStorage storage = this.access.vaultStorage();
+            if (storage.insert(stack, stack.getCount(), true) < stack.getCount()) {
+                return ItemStack.EMPTY;
+            }
+            storage.insert(stack, stack.getCount(), false);
+            stack.setCount(0);
+            this.access.vaultChanged();
+        } else if (!this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
+            return ItemStack.EMPTY;
+        }
+        slot.onQuickCraft(stack, copy);
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        if (stack.getCount() == copy.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        slot.onTake(player, stack);
+        if (!stack.isEmpty()) {
+            player.drop(stack, false);
+        }
+        return copy;
+    }
+
+    private class GridSlot extends Slot {
+        GridSlot(final int index) {
+            super(PortAVaultMenu.this.craftGrid, index, CRAFTING_GRID_X + (index % VaultCraftingGrid.SIZE) * 18,
+                    CRAFTING_GRID_Y + (index / VaultCraftingGrid.SIZE) * 18);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.craftingUsable();
+        }
+
+        @Override
+        public boolean mayPlace(final ItemStack stack) {
+            return PortAVaultMenu.this.craftingUsable() && VaultStorage.canStore(stack);
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.craftingUsable();
+        }
+    }
+
+    private class CraftResultSlot extends ResultSlot {
+        CraftResultSlot() {
+            super(PortAVaultMenu.this.player, PortAVaultMenu.this.craftGrid, PortAVaultMenu.this.craftResult, 0, CRAFTING_RESULT_X, CRAFTING_RESULT_Y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return PortAVaultMenu.this.craftingUsable();
+        }
+
+        @Override
+        public boolean mayPickup(final Player player) {
+            return PortAVaultMenu.this.craftingUsable() && super.mayPickup(player);
+        }
+
+        @Override
+        public void onTake(final Player player, final ItemStack stack) {
+            final List<ItemStack> before = new ArrayList<>();
+            for (int i = 0; i < PortAVaultMenu.this.craftGrid.getContainerSize(); i++) {
+                before.add(PortAVaultMenu.this.craftGrid.getItem(i).copy());
+            }
+            super.onTake(player, stack);
+            PortAVaultMenu.this.refillGrid(before);
+        }
     }
     //#endregion
 
@@ -483,6 +826,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (index == CATEGORY_SLOT && !this.isEditingCategory()) {
             return ItemStack.EMPTY;
         }
+        if (index == CRAFTING_RESULT_SLOT) {
+            return this.quickCraft(player, slot);
+        }
+        if (index >= CRAFTING_GRID_SLOT && index < CRAFTING_RESULT_SLOT && !this.craftingUsable()) {
+            return ItemStack.EMPTY;
+        }
         if (index >= PLAYER_SLOTS) {
             if (this.moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) {
                 slot.set(stack);
@@ -507,6 +856,10 @@ public class PortAVaultMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
+        if (this.craftGrid instanceof final VaultCraftingGrid grid
+                && (!grid.stored().equals(this.resultFor) || this.craftingOn() != this.resultWasOn)) {
+            this.updateCraftingResult();
+        }
         super.broadcastChanges();
         if (this.access != null && this.player instanceof final ServerPlayer serverPlayer) {
             final VaultContents current = this.access.vaultStorage().toContents();

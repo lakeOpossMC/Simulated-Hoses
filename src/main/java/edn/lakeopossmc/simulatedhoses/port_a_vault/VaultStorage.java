@@ -15,6 +15,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 // --- PORT-A-VAULT STORAGE --- //
 public final class VaultStorage {
@@ -226,6 +227,10 @@ public final class VaultStorage {
         return result;
     }
 
+    public int rowCount() {
+        return this.rows.size();
+    }
+
     public boolean isEmpty() {
         return this.rows.isEmpty();
     }
@@ -238,6 +243,45 @@ public final class VaultStorage {
             }
         }
         return count;
+    }
+    //#endregion
+
+    //#region // --- STORAGE ITEMS THAT GAVE UP ITEMS --- //
+    public ItemStack rowItem(final int index) {
+        return this.rows.get(index).item;
+    }
+
+    public int rowWithSource(final long source) {
+        for (int i = 0; source != 0L && i < this.rows.size(); i++) {
+            if (this.rows.get(i).source == source) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public long markSource(final int index) {
+        final Row row = this.rows.get(index);
+        while (row.source == 0L) {
+            final long source = ThreadLocalRandom.current().nextLong();
+            if (this.rowWithSource(source) < 0) {
+                row.source = source;
+                this.version++;
+            }
+        }
+        return row.source;
+    }
+
+    public void replace(final int index, final ItemStack item) {
+        final Row row = this.rows.get(index);
+        if (row.count <= 1) {
+            row.item = item.copyWithCount(1);
+        } else {
+            row.count--;
+            this.rows.add(index + 1, new Row(item, 1, row.source));
+            row.source = 0L;
+        }
+        this.version++;
     }
     //#endregion
 

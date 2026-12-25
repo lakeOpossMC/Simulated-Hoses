@@ -17,6 +17,7 @@
   "block.simulatedhoses.andesite_funnel_attachment": "Andesite Funnel Attachment",
   "block.simulatedhoses.brass_funnel_attachment": "Brass Funnel Attachment",
   "block.simulatedhoses.port_a_vault": "Port-a-Vault",
+  "item.simulatedhoses.port_a_vault_crafting_upgrade": "Crafting Upgrade",
   "item.simulatedhoses.clamp": "Clamp",
   "item.simulatedhoses.large_clamp": "Large Clamp",
   "item.simulatedhoses.clamp.colored": "%s Clamp",
@@ -93,6 +94,18 @@
   "simulatedhoses.gui.port_a_vault.settings": "Settings",
   "simulatedhoses.gui.port_a_vault.categories": "Categories",
 
+  "simulatedhoses.gui.port_a_vault.crafting": "Crafting",
+  "simulatedhoses.gui.port_a_vault.crafting_settings_show": "Show Settings",
+  "simulatedhoses.gui.port_a_vault.crafting_settings_hide": "Hide Settings",
+  "simulatedhoses.gui.port_a_vault.crafting_clear": "Clear Grid",
+  "simulatedhoses.gui.port_a_vault.crafting_clear_tip": "Puts items in the grid back \ninto the vault",
+  "simulatedhoses.gui.port_a_vault.crafting_clear_confirm": "This will move all items back to vault.\nClick to confirm.",
+  "simulatedhoses.gui.port_a_vault.crafting_target": "Shift-Click Results Into: %s",
+  "simulatedhoses.gui.port_a_vault.target_vault": "Vault",
+  "simulatedhoses.gui.port_a_vault.target_inventory": "Inventory",
+  "simulatedhoses.gui.port_a_vault.crafting_refill": "Refill From Vault: %s",
+  "simulatedhoses.gui.port_a_vault.crafting_refill_tip": "Slots that run out will refill the\nsame item from the vault, including\nany nested inventories",
+  "simulatedhoses.gui.port_a_vault.crafting_needed": "Crafting Upgrade required.",
 
 
 
