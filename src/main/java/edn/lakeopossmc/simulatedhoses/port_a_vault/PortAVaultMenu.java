@@ -1505,11 +1505,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         }
         // * Refused with nowhere on the network to go
         final String problem = VaultLogistics.sendByHand(this.access, serverPlayer.level());
-        if (problem == null || VaultLogistics.WAITING.equals(problem)) {
-            return true;
-        }
-        this.refuse(serverPlayer);
-        return false;
+        PacketDistributor.sendToPlayer(serverPlayer, new PortAVaultPackets.SendResult(this.containerId, problem == null ? "" : problem));
+        return problem == null || VaultLogistics.WAITING.equals(problem);
+    }
+
+    public boolean packingEmpty() {
+        return this.packingSlots.isEmpty();
     }
 
     private void refuse(final ServerPlayer player) {
@@ -2135,7 +2136,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
                 this.holdWornRequests(serverPlayer);
                 final VaultRequests.Reach reach = VaultRequests.reach(serverPlayer.level(), this.access, serverPlayer);
                 PacketDistributor.sendToPlayer(serverPlayer, new PortAVaultPackets.RequestStock(this.containerId, reach.status(),
-                        VaultRequests.stock(reach.links())));
+                        VaultRequests.stock(serverPlayer.level(), reach)));
             }
         }
     }

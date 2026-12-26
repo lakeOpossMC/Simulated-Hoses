@@ -38,6 +38,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsData;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.inventory.Slot;
@@ -263,6 +264,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private final List<BigItemStack> requestOrder = new ArrayList<>();
     private final VaultRequestCrafts requestCrafts = new VaultRequestCrafts(this.requestOrder, VaultRequests.MAX_ORDER);
     private int requestSuccessTicks;
+    @Nullable
+    private String sendProblem;
     private final LerpedFloat requestScroll = LerpedFloat.linear().startWithValue(0);
     private boolean anvilPage = true;
     private EditBox anvilName;
@@ -316,12 +319,20 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final float ARMOR_STAND_X = 106.5F;
     private static final float ARMOR_STAND_Y = 73.0F;
     private static final float ARMOR_STAND_SCALE = 25.0F;
+    private static final float ARMOR_STAND_YAW = 210.0F;
+    private static final float ARMOR_STAND_DRAG_SPEED = -2.0F;
+    private static final int ARMOR_STAND_BOX_X = 84;
+    private static final int ARMOR_STAND_BOX_Y = 15;
+    private static final int ARMOR_STAND_BOX_WIDTH = 45;
+    private static final int ARMOR_STAND_BOX_HEIGHT = 64;
     private final CyclingSlotBackground templateIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_TEMPLATE_SLOT);
     private final CyclingSlotBackground baseIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_BASE_SLOT);
     private final CyclingSlotBackground additionIcon = new CyclingSlotBackground(PortAVaultMenu.SMITHING_ADDITION_SLOT);
     @Nullable
     private ArmorStand armorStand;
     private ItemStack armorStandFor = ItemStack.EMPTY;
+    private float armorStandYaw = ARMOR_STAND_YAW;
+    private boolean draggingArmorStand;
     private static final int ANVIL_COST_COLOR = 0x80FF20;
     private static final int ANVIL_EXPENSIVE_COLOR = 0xFF6060;
     private static final ResourceLocation CUTTING_TEXTURE = SimulatedHosesMod.asResource("textures/gui/port_a_vault/port_a_vault_cutting.png");
@@ -475,7 +486,6 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     private static final int FILTER_SCROLL_X = 68;
     private static final int FILTER_BOARD_Y = 15;
     private static final int FILTER_BOARD_HEIGHT = 64;
-    private boolean craftingSettingsOpen;
     private int pressedCraftingButton = Integer.MIN_VALUE;
     private boolean clearArmed;
     private boolean draggingBar;
@@ -543,10 +553,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.armorStand = new ArmorStand(this.minecraft.level, 0.0, 0.0, 0.0);
             this.armorStand.setNoBasePlate(true);
             this.armorStand.setShowArms(true);
-            this.armorStand.yBodyRot = 210.0F;
             this.armorStand.setXRot(25.0F);
-            this.armorStand.yHeadRot = this.armorStand.getYRot();
-            this.armorStand.yHeadRotO = this.armorStand.getYRot();
+            this.turnArmorStand(this.armorStandYaw);
             this.armorStandFor = ItemStack.EMPTY;
             this.dressArmorStand(this.menu.getSlot(PortAVaultMenu.SMITHING_RESULT_SLOT).getItem());
         }
@@ -570,6 +578,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.boxFrogHover.tickChaser();
         this.requestScroll.tickChaser();
         this.requestSuccessTicks = this.requestSuccessTicks > 0 && this.requestOrder.isEmpty() ? this.requestSuccessTicks + 1 : 0;
+        if (this.sendProblem != null && this.menu.packingEmpty()) {
+            this.sendProblem = null;
+        }
         if (this.minecraft.level != null) {
             this.requestCrafts.update(this.minecraft.level);
         }
@@ -1073,8 +1084,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.editingFilter = -1;
             this.filterScroll.startWithValue(0);
             this.feedingPage = false;
-            this.logisticsFilterPage = false;
-            this.logisticsRequestPage = false;
+            final int page = next == SideTab.LOGISTICS ? PortAVaultUiState.logisticsPage() : 0;
+            this.logisticsRequestPage = page == 1;
+            this.logisticsFilterPage = page == 2;
             this.anvilPage = true;
             this.openRightTab = next;
         }
@@ -1342,6 +1354,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         }
     }
 
+    private static boolean settingsOpen(final SideTab panel) {
+        return PortAVaultUiState.settingsOpen(panel.name());
+    }
+
     @Nullable
     private SideTab footerPanel() {
         return this.craftingShown() ? SideTab.CRAFTING : this.cuttingShown() ? SideTab.CUTTING : this.compactingShown() ? SideTab.COMPACTING
@@ -1449,8 +1465,9 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                     SMITHING_TRASH_V, CRAFTING_BUTTON_SIZE, CRAFTING_BUTTON_SIZE, 256, 256);
             return;
         }
-        this.renderGreyButton(graphics, left + CRAFTING_SETTINGS_X, by, this.buttonState(CRAFTING_SETTINGS_TOGGLE, hovered, craftingSettingsOpen), SETTINGS_ICON);
-        if (!craftingSettingsOpen) {
+        final boolean settingsOpen = settingsOpen(panel);
+        this.renderGreyButton(graphics, left + CRAFTING_SETTINGS_X, by, this.buttonState(CRAFTING_SETTINGS_TOGGLE, hovered, settingsOpen), SETTINGS_ICON);
+        if (!settingsOpen) {
             return;
         }
         final int[] buttons = footerButtons(panel);
@@ -1505,7 +1522,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return Integer.MIN_VALUE;
         }
         final int[] buttons = footerButtons(panel);
-        for (int i = 0; i < buttons.length && craftingSettingsOpen; i++) {
+        for (int i = 0; i < buttons.length && settingsOpen(panel); i++) {
             final int bx = left + footerButtonX(panel)[i];
             if (mouseX >= bx && mouseX < bx + CRAFTING_BUTTON_SIZE) {
                 return buttons[i];
@@ -1523,7 +1540,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         final List<Component> lines = new ArrayList<>();
         switch (button) {
             case CRAFTING_SETTINGS_TOGGLE -> {
-                lines.add(Component.translatable(key + (craftingSettingsOpen ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
+                lines.add(Component.translatable(key + (settingsOpen(panel) ? "crafting_settings_hide" : "crafting_settings_show")).withStyle(HEADER_STYLE));
                 lines.add(clickHint("click_to_toggle"));
             }
             case PortAVaultMenu.CRAFTING_CLEAR_BUTTON, PortAVaultMenu.CUTTING_CLEAR_BUTTON, PortAVaultMenu.COMPACTING_CLEAR_BUTTON, PortAVaultMenu.PROCESSING_CLEAR_BUTTON,
@@ -2253,6 +2270,26 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         this.baseIcon.tick(item == null ? List.of() : item.getBaseSlotEmptyIcons());
         this.additionIcon.tick(item == null ? List.of() : item.getAdditionalSlotEmptyIcons());
         this.dressArmorStand(this.menu.getSlot(PortAVaultMenu.SMITHING_RESULT_SLOT).getItem());
+    }
+
+    private void turnArmorStand(final float yaw) {
+        this.armorStandYaw = Mth.wrapDegrees(yaw);
+        if (this.armorStand == null) {
+            return;
+        }
+        this.armorStand.yBodyRot = this.armorStandYaw;
+        this.armorStand.yBodyRotO = this.armorStandYaw;
+        this.armorStand.yHeadRot = this.armorStandYaw;
+        this.armorStand.yHeadRotO = this.armorStandYaw;
+    }
+
+    private boolean overArmorStand(final double mouseX, final double mouseY) {
+        if (this.armorStand == null || !this.smithingShown() || this.anvilPage || this.getSlotUnderMouse() != null) {
+            return false;
+        }
+        final int x = this.rightPanelLeft(this.smithingSlide, 1.0F) + ARMOR_STAND_BOX_X;
+        final int y = this.topPos + PortAVaultMenu.CRAFTING_PANEL_Y + ARMOR_STAND_BOX_Y;
+        return mouseX >= x && mouseX < x + ARMOR_STAND_BOX_WIDTH && mouseY >= y && mouseY < y + ARMOR_STAND_BOX_HEIGHT;
     }
 
     private void dressArmorStand(final ItemStack result) {
@@ -2987,6 +3024,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         }
     }
 
+    public static void receive(final PortAVaultPackets.SendResult packet) {
+        if (Minecraft.getInstance().screen instanceof final PortAVaultScreen screen && screen.menu.containerId == packet.containerId()) {
+            screen.sendProblem = packet.problem().isEmpty() ? null : packet.problem();
+            if (screen.sendProblem != null && !VaultLogistics.WAITING.equals(screen.sendProblem)) {
+                screen.playUiSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
+            }
+        }
+    }
+
     //#endregion
 
     private boolean overBoxFrog(final double mouseX, final double mouseY) {
@@ -3488,6 +3534,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             for (final String line : Component.translatable("simulatedhoses.gui.port_a_vault.logistics_send_tip").getString().split("\\n")) {
                 lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
             }
+            if (this.sendProblem != null) {
+                final ChatFormatting colour = VaultLogistics.WAITING.equals(this.sendProblem) ? ChatFormatting.GOLD : ChatFormatting.RED;
+                for (final String line : Component.translatable("simulatedhoses.gui.port_a_vault." + this.sendProblem).getString().split("\\n")) {
+                    lines.add(Component.literal(line).withStyle(colour));
+                }
+            }
             graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
             return;
         }
@@ -3682,6 +3734,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 return true;
             }
         }
+        if (button == 0 && this.overArmorStand(mouseX, mouseY)) {
+            this.draggingArmorStand = true;
+            return true;
+        }
         if ((button == 0 || button == 1) && this.overSmithingPage(mouseX, mouseY)) {
             this.anvilPage = !this.anvilPage;
             this.menu.setSmithingVisible(this.smithingShown(), this.anvilPage);
@@ -3709,6 +3765,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 final int page = (this.logisticsRequestPage ? 1 : this.logisticsFilterPage ? 2 : 0) + (button == 0 ? 1 : 2);
                 this.logisticsRequestPage = page % 3 == 1;
                 this.logisticsFilterPage = page % 3 == 2;
+                PortAVaultUiState.setLogisticsPage(page % 3);
                 this.requestScroll.startWithValue(0);
                 if (this.logisticsRequestPage) {
                     this.playUiSound(SoundEvents.WOOD_HIT, 0.5F, 1.5F);
@@ -3737,7 +3794,8 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             PortAVaultUiState.setFrogMuted(!PortAVaultUiState.frogMuted());
             return true;
         }
-        final FilterHit filterHit = button == 0 ? this.filterAt(mouseX, mouseY) : null;
+        final FilterHit anyHit = button == 0 || button == 1 ? this.filterAt(mouseX, mouseY) : null;
+        final FilterHit filterHit = button == 0 || anyHit != null && anyHit.part() == FilterPart.BOX ? anyHit : null;
         if (filterHit != null && this.minecraft.gameMode != null) {
             final int pressed = this.filterClick(filterHit);
             if (pressed != Integer.MIN_VALUE && filterHit.part() != FilterPart.BOX || filterHit.part() == FilterPart.NEW || filterHit.part() == FilterPart.CONFIRM) {
@@ -3804,7 +3862,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             this.pressedCraftingButton = craftingButton;
             final SideTab panel = this.footerPanel() == null ? SideTab.CRAFTING : this.footerPanel();
             switch (craftingButton) {
-                case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!craftingSettingsOpen);
+                case CRAFTING_SETTINGS_TOGGLE -> this.playToggleSound(!settingsOpen(panel));
                 case PortAVaultMenu.CRAFTING_TARGET_BUTTON, PortAVaultMenu.CUTTING_TARGET_BUTTON -> this.playToggleSound(!this.shiftsToVault(panel));
                 case PortAVaultMenu.CRAFTING_REFILL_BUTTON, PortAVaultMenu.CUTTING_REFILL_BUTTON, PortAVaultMenu.COMPACTING_TWO_BUTTON,
                      PortAVaultMenu.COMPACTING_REVERSIBLE_BUTTON, PortAVaultMenu.PROCESSING_FUEL_BUTTON, PortAVaultMenu.LOGISTICS_AUTO_SEND_BUTTON,
@@ -3814,7 +3872,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 default -> this.playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1, 1);
             }
             if (craftingButton == CRAFTING_SETTINGS_TOGGLE) {
-                craftingSettingsOpen = !craftingSettingsOpen;
+                PortAVaultUiState.setSettingsOpen(panel.name(), !settingsOpen(panel));
             } else if (isClearButton(craftingButton) && !this.clearArmed) {
                 this.clearArmed = true;
             } else if (this.minecraft.gameMode != null) {
@@ -3996,6 +4054,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     @Override
     public boolean mouseDragged(final double mouseX, final double mouseY, final int button, final double dragX, final double dragY) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingArmorStand) {
+            this.turnArmorStand(this.armorStandYaw + (float) dragX * ARMOR_STAND_DRAG_SPEED);
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingCutScroll) {
             this.dragCutScroll(mouseY);
             return true;
@@ -4031,6 +4093,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button) {
         this.pressedCraftingButton = Integer.MIN_VALUE;
         this.pressedCut = -1;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingArmorStand) {
+            this.draggingArmorStand = false;
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.draggingFilterScroll) {
             this.draggingFilterScroll = false;
             if (this.minecraft.isWindowActive()) {

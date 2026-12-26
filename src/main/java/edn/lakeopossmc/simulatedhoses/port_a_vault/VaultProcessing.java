@@ -205,6 +205,33 @@ public final class VaultProcessing {
         return category == MobEffectCategory.HARMFUL;
     }
 
+    public static void claim(final VaultAccess access, final Level level, final ItemStack stack) {
+        final int slot = storing || stack.isEmpty() ? -1 : activeSlot(access);
+        if (slot < 0) {
+            return;
+        }
+        final VaultUpgrades upgrades = access.upgrades();
+        final VaultProcessingData data = VaultProcessingUpgradeItem.data(upgrades.items().get(slot));
+        if (data.automation() == VaultCompactingData.Auto.OFF || !matches(level, data.filters().nonEmptyStream().toList(), stack)
+                || find(level, stack.copyWithCount(1)) == null) {
+            return;
+        }
+        final NonNullList<ItemStack> items = NonNullList.withSize(VaultProcessingData.SLOTS, ItemStack.EMPTY);
+        data.slots().copyInto(items);
+        final ItemStack input = items.get(VaultProcessingData.INPUT);
+        if (!input.isEmpty() && !ItemStack.isSameItemSameComponents(input, stack)) {
+            return;
+        }
+        final int room = (input.isEmpty() ? stack.getMaxStackSize() : input.getMaxStackSize()) - input.getCount();
+        final ItemStack taken = room <= 0 ? ItemStack.EMPTY : access.vaultStorage().extract(stack.copyWithCount(1), room, false);
+        if (taken.isEmpty()) {
+            return;
+        }
+        items.set(VaultProcessingData.INPUT, input.isEmpty() ? taken : input.copyWithCount(input.getCount() + taken.getCount()));
+        final VaultProcessingData next = data.withSlots(ItemContainerContents.fromItems(items), keptSources(data, items));
+        access.setUpgrades(upgrades.with(slot, VaultProcessingUpgradeItem.withData(upgrades.items().get(slot), next)));
+    }
+
     public static void onInsert(final VaultAccess access, final Level level, final ItemStack inserted) {
         final int slot = storing ? -1 : activeSlot(access);
         if (slot < 0) {

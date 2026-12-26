@@ -194,6 +194,10 @@ public final class VaultLogistics {
     }
 
     public static void deliver(@Nullable final VaultAccess access, final ItemStack box, final Level level, final Vec3 at) {
+        deliver(access, box, level, at, at);
+    }
+
+    private static void deliver(@Nullable final VaultAccess access, final ItemStack box, final Level level, final Vec3 at, final Vec3 chainBase) {
         if (access == null) {
             Containers.dropItemStack(level, at.x, at.y, at.z, box);
             return;
@@ -208,7 +212,7 @@ public final class VaultLogistics {
             }
             arrived(access, items);
         }
-        if (data != null && data.autoUnpack()) {
+        if (data != null && data.autoUnpack() && unboxable(access, data, box, level, chainBase)) {
             final ItemStackHandler contents = PackageItem.getContents(box);
             final List<ItemStack> items = new ArrayList<>();
             int weight = 0;
@@ -243,14 +247,28 @@ public final class VaultLogistics {
 
     public static final int UNPACK_INTERVAL = 20;
 
-    public static void unpackStored(final VaultAccess access, final VaultLogisticsData data, final Level level, final Vec3 at) {
+    // * Smart Unboxing keeps a package boxed only while Send Pre-Addressed can send it
+    private static boolean unboxable(final VaultAccess access, final VaultLogisticsData data, final ItemStack box, final Level level, final Vec3 base) {
+        final String address = PackageItem.getAddress(box);
+        if (address.isBlank() || !data.ownAddress().isBlank() && PackageItem.matchAddress(box, data.ownAddress())) {
+            return true;
+        }
+        if (!data.autoSend() || !(access instanceof PortAVaultBlockEntity) && !data.wornAutomation()) {
+            return true;
+        }
+        final ChainSpot spot = nearestChain(level, base);
+        return spot == null || !(spot.target().be(level, spot.conveyor()) instanceof final ChainConveyorBlockEntity chain)
+                || !routable(level, chain, spot.target().connection, address);
+    }
+
+    public static void unpackStored(final VaultAccess access, final VaultLogisticsData data, final Level level, final Vec3 at, final Vec3 chainBase) {
         if (!data.autoUnpack()) {
             return;
         }
         final VaultStorage storage = access.vaultStorage();
         for (int i = 0; i < storage.rowCount(); i++) {
             final ItemStack row = storage.rowItem(i);
-            if (!PackageItem.isPackage(row)) {
+            if (!PackageItem.isPackage(row) || !unboxable(access, data, row, level, chainBase)) {
                 continue;
             }
             final ItemStackHandler contents = PackageItem.getContents(row);
@@ -266,7 +284,7 @@ public final class VaultLogistics {
             }
             final ItemStack box = storage.extract(row.copyWithCount(1), 1, false);
             if (!box.isEmpty()) {
-                deliver(access, box, level, at);
+                deliver(access, box, level, at, chainBase);
             }
             return;
         }
@@ -679,7 +697,7 @@ public final class VaultLogistics {
         final Vec3 base = player.position().add(0, WORN_BASE, 0);
         final long now = level.getGameTime();
         if (now % UNPACK_INTERVAL == 0) {
-            unpackStored(access, data, level, player.position());
+            unpackStored(access, data, level, player.position(), player.position().add(0, WORN_BASE, 0));
         }
         final boolean requesting = WORN_REQUESTS.getOrDefault(player.getUUID(), Long.MIN_VALUE) > now || awaiting(access, level) > 0;
         final boolean receives = data.receive() && !data.ownAddress().isBlank();
@@ -754,6 +772,12 @@ public final class VaultLogistics {
 
     public static void holdWornRequests(final ServerPlayer wearer) {
         WORN_REQUESTS.put(wearer.getUUID(), wearer.level().getGameTime() + WORN_REQUEST_HOLD);
+    }
+
+    @Nullable
+    public static BlockPos routeConveyor(final VaultAccess access, final Level level) {
+        final Route route = ROUTES.get(access.vaultKey());
+        return route == null || route.level() != level || !onChain(access, level) ? null : route.conveyor();
     }
 
     public static void joinNetwork(final VaultAccess access, final Level level, final Vec3 base, @Nullable final String address) {

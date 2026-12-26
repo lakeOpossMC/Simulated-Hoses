@@ -113,6 +113,8 @@ public final class VaultCompacting {
                                 @Nullable final Map<ItemKey, Integer> waiting) {
         final VaultStorage storage = access.vaultStorage();
         ItemStack current = variant.copyWithCount(1);
+        // * Processing pulls what it can first
+        VaultProcessing.claim(access, level, current);
         for (int step = 0; step < MAX_CHAIN; step++) {
             if (!allowed(level, data, current)) {
                 return;

@@ -48,19 +48,19 @@ public final class VaultRequests {
     private VaultRequests() {
     }
 
-    public record Reach(byte status, List<LogisticallyLinkedBehaviour> links) {
+    public record Reach(byte status, List<LogisticallyLinkedBehaviour> links, List<VaultAccess> answerers) {
     }
 
     public static Reach reach(final Level level, final VaultAccess access, final Player player) {
         final VaultLogisticsData data = VaultLogistics.active(access);
         if (data == null || data.ownAddress().isBlank()) {
-            return new Reach(NO_ADDRESS, List.of());
+            return new Reach(NO_ADDRESS, List.of(), List.of());
         }
         if (!data.receive()) {
-            return new Reach(NOT_RECEIVING, List.of());
+            return new Reach(NOT_RECEIVING, List.of(), List.of());
         }
         if (!VaultLogistics.onChain(access, level)) {
-            return new Reach(NO_CHAIN, List.of());
+            return new Reach(NO_CHAIN, List.of(), List.of());
         }
         final List<LogisticallyLinkedBehaviour> links = new ArrayList<>();
         for (final UUID network : List.copyOf(Create.LOGISTICS.logisticsNetworks.keySet())) {
@@ -73,7 +73,8 @@ public final class VaultRequests {
                 }
             }
         }
-        return new Reach(links.isEmpty() ? UNREACHABLE : OK, links);
+        final List<VaultAccess> answerers = VaultListening.answerersFor(access, level, player, data.ownAddress());
+        return new Reach(links.isEmpty() && answerers.isEmpty() ? UNREACHABLE : OK, links, answerers);
     }
 
     private static boolean reaches(final Level level, final LogisticallyLinkedBehaviour link, final String address) {
@@ -100,10 +101,11 @@ public final class VaultRequests {
         return inventory == null ? null : inventory.identifier();
     }
 
-    public static List<BigItemStack> stock(final List<LogisticallyLinkedBehaviour> links) {
+    public static List<BigItemStack> stock(final Level level, final Reach reach) {
         final InventorySummary summary = new InventorySummary();
         final Set<InventoryIdentifier> counted = new HashSet<>();
-        for (final LogisticallyLinkedBehaviour link : links) {
+        VaultListening.addStock(reach.answerers(), level, summary);
+        for (final LogisticallyLinkedBehaviour link : reach.links()) {
             final InventoryIdentifier inventory = inventoryOf(link);
             if (inventory == null || counted.add(inventory)) {
                 summary.add(link.getSummary(null));
@@ -136,6 +138,8 @@ public final class VaultRequests {
                 ? new PackageOrderWithCrafts(new PackageOrder(stacks), order.orderedCrafts()) : PackageOrderWithCrafts.simple(stacks);
         final int orderId = RANDOM.nextInt();
         boolean missing = false;
+        int fromVaults = 0;
+        final List<BigItemStack> leftovers = new ArrayList<>();
         for (int i = 0; i < stacks.size(); i++) {
             final BigItemStack entry = stacks.get(i);
             int remaining = entry.count;
@@ -168,18 +172,27 @@ public final class VaultRequests {
                 }
                 break;
             }
-            missing |= remaining > 0;
-        }
-        if (requests.isEmpty()) {
-            return "logistics_request_none";
+            if (remaining > 0) {
+                leftovers.add(new BigItemStack(entry.stack, remaining));
+            }
         }
         for (final PackagerBlockEntity packager : requests.keySet()) {
             if (packager.isTooBusyFor(RequestType.PLAYER)) {
                 return "logistics_request_busy";
             }
         }
-        LogisticsManager.performPackageRequests(requests);
-        VaultLogistics.expect(access, level, requests.values().stream().mapToInt(PackagingRequest::getCount).sum());
+        for (final BigItemStack leftover : leftovers) {
+            final int answered = VaultListening.answer(reach.answerers(), level, leftover.stack, leftover.count, address);
+            fromVaults += answered;
+            missing |= answered < leftover.count;
+        }
+        if (requests.isEmpty() && fromVaults == 0) {
+            return "logistics_request_none";
+        }
+        if (!requests.isEmpty()) {
+            LogisticsManager.performPackageRequests(requests);
+        }
+        VaultLogistics.expect(access, level, requests.values().stream().mapToInt(PackagingRequest::getCount).sum() + fromVaults);
         return missing ? "logistics_request_partial" : null;
     }
 

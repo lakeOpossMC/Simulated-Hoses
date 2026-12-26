@@ -16,6 +16,7 @@ import com.simibubi.create.content.logistics.packagerLink.LogisticsNetwork;
 import com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlockEntity;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -117,6 +118,70 @@ public final class VaultListening {
     }
     //#endregion
 
+    //#region // --- OTHER VAULTS ANSWERING A VAULT --- //
+    public static List<VaultAccess> answerersFor(final VaultAccess asking, final Level level, final Player player, final String address) {
+        final List<VaultAccess> found = new ArrayList<>();
+        final BlockPos conveyor = VaultLogistics.routeConveyor(asking, level);
+        if (conveyor == null || LISTENERS.isEmpty()) {
+            return found;
+        }
+        for (final Listener listener : List.copyOf(LISTENERS.values())) {
+            if (listener.access().vaultKey() == asking.vaultKey() || listener.level() != level
+                    || level.getGameTime() - listener.seen() > STALE || listener.mode() == VaultLogisticsData.Listen.OFF
+                    || listener.mode() == VaultLogisticsData.Listen.OWNED && !player.getUUID().equals(listener.owner())
+                    || !listener.chains().contains(conveyor)) {
+                continue;
+            }
+            final VaultLogisticsData data = VaultLogistics.active(listener.access());
+            if (data == null || !data.ownAddress().isBlank() && PackageItem.matchAddress(address, data.ownAddress())) {
+                continue;
+            }
+            if (level.getBlockEntity(listener.conveyor()) instanceof final ChainConveyorBlockEntity chain && VaultLogistics.routable(level, chain, null, address)) {
+                found.add(listener.access());
+            }
+        }
+        return found;
+    }
+
+    public static void addStock(final List<VaultAccess> answerers, final Level level, final InventorySummary summary) {
+        for (final VaultAccess access : answerers) {
+            final VaultLogisticsData data = VaultLogistics.active(access);
+            final VaultStorage storage = access.vaultStorage();
+            for (int i = 0; i < storage.rowCount(); i++) {
+                final ItemStack row = storage.rowItem(i);
+                if (!row.isEmpty() && !PackageItem.isPackage(row) && data != null && VaultLogistics.allowed(level, data, row)) {
+                    summary.add(row.copyWithCount(1), storage.countOf(row));
+                }
+            }
+        }
+    }
+
+    public static int answer(final List<VaultAccess> answerers, final Level level, final ItemStack item, final int count, final String address) {
+        if (PackageItem.isPackage(item)) {
+            return 0;
+        }
+        final List<Shipment> shipments = new ArrayList<>();
+        int missing = count;
+        for (final VaultAccess access : answerers) {
+            if (missing <= 0) {
+                break;
+            }
+            final VaultLogisticsData data = VaultLogistics.active(access);
+            final Listener listener = LISTENERS.get(access.vaultKey());
+            if (data == null || listener == null || !VaultLogistics.allowed(level, data, item)) {
+                continue;
+            }
+            final int sent = Math.min(missing, access.vaultStorage().countOf(item));
+            if (sent > 0) {
+                shipments.add(new Shipment(access, level, listener.base(), listener.owner(), item.copyWithCount(1), sent, address));
+                missing -= sent;
+            }
+        }
+        send(shipments);
+        return count - missing;
+    }
+    //#endregion
+
     //#region // --- THE NETWORK'S STOCK --- //
     public static void addStock(final UUID network, final InventorySummary summary) {
         for (final Listener listener : listenersFor(network, null)) {
@@ -192,9 +257,12 @@ public final class VaultListening {
 
     public static void ship(final Multimap<PackagerBlockEntity, PackagingRequest> requests) {
         final List<Shipment> shipments = PENDING.remove(requests);
-        if (shipments == null) {
-            return;
+        if (shipments != null) {
+            send(shipments);
         }
+    }
+
+    private static void send(final List<Shipment> shipments) {
         final Map<VaultAccess, List<Shipment>> byVault = new java.util.IdentityHashMap<>();
         final List<VaultAccess> order = new ArrayList<>();
         for (final Shipment shipment : shipments) {

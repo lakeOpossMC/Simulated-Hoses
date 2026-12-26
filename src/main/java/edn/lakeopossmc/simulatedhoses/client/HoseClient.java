@@ -85,6 +85,7 @@ public final class HoseClient {
         modEventBus.addListener(PortAVaultKeys::register);
         modEventBus.addListener((RegisterClientTooltipComponentFactoriesEvent event) -> event.register(VaultTooltip.class, ClientVaultTooltip::new));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> PortAVaultKeys.tick());
+        NeoForge.EVENT_BUS.addListener(edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultUpgradeTooltips::onTooltip);
         // * The sprites registered here only serve /particle
         modEventBus.addListener((RegisterParticleProvidersEvent event) -> {
             event.registerSpriteSet(HoseParticles.FLUID_SPRAY.get(), FluidSprayParticle::provider);

@@ -51,6 +51,7 @@ public final class PortAVaultPackets {
                     }
                 })
                 .playToClient(Refused.TYPE, Refused.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen.receive(packet))
+                .playToClient(SendResult.TYPE, SendResult.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen.receive(packet))
                 .playToClient(WornLink.TYPE, WornLink.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToClient(FrogSpit.TYPE, FrogSpit.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToServer(Equip.TYPE, Equip.CODEC, (packet, context) -> {
@@ -131,6 +132,19 @@ public final class PortAVaultPackets {
         public static final StreamCodec<RegistryFriendlyByteBuf, Refused> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Refused::containerId,
                 Refused::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SendResult(int containerId, String problem) implements CustomPacketPayload {
+        public static final Type<SendResult> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_send_result"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SendResult> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SendResult::containerId,
+                ByteBufCodecs.STRING_UTF8, SendResult::problem,
+                SendResult::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

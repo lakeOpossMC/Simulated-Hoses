@@ -389,7 +389,7 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         final long now = this.level.getGameTime();
         final Vec3 base = VaultLogistics.frogBase(this.worldPosition);
         if (now % VaultLogistics.UNPACK_INTERVAL == 0) {
-            VaultLogistics.unpackStored(this, data, this.level, Vec3.atCenterOf(this.worldPosition));
+            VaultLogistics.unpackStored(this, data, this.level, Vec3.atCenterOf(this.worldPosition), base);
         }
         final boolean receives = data.receive() && !data.ownAddress().isBlank();
         if (now % VaultLogistics.PORT_INTERVAL == 0) {
@@ -538,8 +538,12 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
         if (clamped == this.charge) {
             return;
         }
+        final boolean wasFull = this.charge >= CAPACITY;
         this.charge = clamped;
         this.setChanged();
+        if (wasFull != (clamped >= CAPACITY) && this.hasNetwork()) {
+            this.getOrCreateNetwork().updateStressFor(this, this.calculateStressApplied());
+        }
         final int percent = this.chargePercent();
         if (percent != this.syncedPercent) {
             this.syncedPercent = percent;
@@ -573,7 +577,7 @@ public class PortAVaultBlockEntity extends GeneratingKineticBlockEntity implemen
 
     @Override
     public float calculateStressApplied() {
-        this.lastStressApplied = this.discharging ? 0 : CHARGE_IMPACT;
+        this.lastStressApplied = this.discharging || this.charge >= CAPACITY ? 0 : CHARGE_IMPACT;
         return this.lastStressApplied;
     }
 
