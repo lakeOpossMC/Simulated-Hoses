@@ -8,8 +8,10 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.recipe.RecipeType;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -29,6 +31,13 @@ public final class HoseJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeUnavailable() {
         VaultRecipeAreas.runtime = null;
+    }
+
+    @Override
+    public void registerRecipes(final IRecipeRegistration registration) {
+        if (Minecraft.getInstance().level != null) {
+            registration.addRecipes(RecipeTypes.CRAFTING, HoseSpecialRecipes.all(Minecraft.getInstance().level.getRecipeManager()));
+        }
     }
 
     @Override
