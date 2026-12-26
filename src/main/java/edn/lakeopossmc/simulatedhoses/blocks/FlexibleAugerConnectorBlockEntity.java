@@ -5,6 +5,8 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.util.LevelAccelerator;
+import dev.simulated_team.simulated.content.blocks.auger_shaft.AugerInventory;
+import dev.simulated_team.simulated.content.blocks.auger_shaft.AugerShaftBlockEntity;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.BlockHarvester;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.ItemReciever;
 import dev.simulated_team.simulated.content.blocks.auger_shaft.auger_groups.AugerDistributor;
@@ -25,6 +27,7 @@ import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -186,8 +189,11 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
         if (pulling) {
             this.slot.setStack(auger.receive(level, this.worldPosition, before));
         } else {
-            final IItemHandler inventory = this.getFlangeInventory(level);
-            if (inventory != null) {
+            final FlangeTarget augerAt = this.augerAtFlange(level);
+            final IItemHandler inventory = augerAt == null ? this.getFlangeInventory(level) : null;
+            if (augerAt != null) {
+                this.slot.setStack(this.pushIntoAuger(level, augerAt, before));
+            } else if (inventory != null) {
                 this.slot.setStack(ItemHandlerHelper.insertItem(inventory, before, false));
             }
         }
@@ -237,6 +243,11 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
             this.setChanged();
             return;
         }
+        final FlangeTarget augerAt = this.augerAtFlange(level);
+        if (augerAt != null) {
+            this.pullFromAuger(level, augerAt);
+            return;
+        }
         final IItemHandler inventory = this.getFlangeInventory(level);
         if (inventory == null) {
             return;
@@ -250,6 +261,61 @@ public class FlexibleAugerConnectorBlockEntity extends KineticBlockEntity implem
             return;
         }
     }
+
+    //#region // --- AUGERS AT THE FLANGE --- //
+    @Nullable
+    private FlangeTarget augerAtFlange(final ServerLevel level) {
+        final FlangeTarget target = this.findFlangeTarget(level, pos -> level.getBlockEntity(pos) instanceof AugerShaftBlockEntity
+                || level.getBlockEntity(pos) instanceof FlexibleAugerPortBlockEntity);
+        if (target == null) {
+            return null;
+        }
+        if (level.getBlockEntity(target.pos()) instanceof final FlexibleAugerPortBlockEntity port
+                && FlexibleAugerPortBlock.getInventorySide(port.getBlockState()) != target.side()) {
+            return null;
+        }
+        return target;
+    }
+
+    private ItemStack pushIntoAuger(final ServerLevel level, final FlangeTarget target, final ItemStack stack) {
+        final BlockEntity be = level.getBlockEntity(target.pos());
+        if (be instanceof final AugerShaftBlockEntity shaft) {
+            return FlexibleAugerPortBlockEntity.augerFlow(shaft) == target.side() ? stack : shaft.getInventory().insertSlot(stack, 0, false);
+        }
+        if (be instanceof final FlexibleAugerPortBlockEntity port) {
+            return port.acceptFromRear(stack);
+        }
+        return stack;
+    }
+
+    private void pullFromAuger(final ServerLevel level, final FlangeTarget target) {
+        if (!(level.getBlockEntity(target.pos()) instanceof final AugerShaftBlockEntity shaft) || FlexibleAugerPortBlockEntity.augerFlow(shaft) != target.side()) {
+            return;
+        }
+        final AugerInventory inventory = shaft.getInventory();
+        if (inventory.isEmpty()) {
+            return;
+        }
+        final ItemStack taken = inventory.extractSlot(0, inventory.getItem(0).getCount(), false);
+        final ItemStack left = this.slot.insert(taken);
+        if (!left.isEmpty()) {
+            inventory.insertSlot(left, 0, false);
+        }
+        this.setChanged();
+    }
+
+    public ItemStack acceptAtFlange(final ItemStack stack) {
+        if (this.getSpeed() == 0.0F || !this.flowsAway() || !(this.level instanceof final ServerLevel level) || this.openEnd(level) == null) {
+            return stack;
+        }
+        final int count = stack.getCount();
+        final ItemStack left = this.slot.insert(stack);
+        if (left.getCount() != count) {
+            this.setChanged();
+        }
+        return left;
+    }
+    //#endregion
 
     public ItemStack acceptFromLine(final ItemStack stack) {
         if (this.isHeld() || this.getSpeed() == 0.0F || this.flowsAway()) {

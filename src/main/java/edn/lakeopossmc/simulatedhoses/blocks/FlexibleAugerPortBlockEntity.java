@@ -226,9 +226,17 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
                 this.slot.setStack(paired.acceptFromLine(before));
             }
         } else {
-            final AugerShaftBlockEntity auger = this.rearAuger(false);
-            if (auger != null) {
-                this.slot.setStack(auger.getInventory().insertSlot(before, 0, false));
+            final FlexibleAugerPortBlockEntity rearPort = this.rearPort();
+            final FlexibleAugerConnectorBlockEntity rearConnector = rearPort == null ? this.rearConnector() : null;
+            final AugerShaftBlockEntity auger = rearPort == null && rearConnector == null ? this.rearAuger() : null;
+            if (rearPort != null) {
+                this.slot.setStack(rearPort.acceptFromRear(before));
+            } else if (rearConnector != null) {
+                this.slot.setStack(rearConnector.acceptAtFlange(before));
+            } else if (auger != null) {
+                if (augerFlow(auger) != FlexibleAugerPortBlock.getInventorySide(this.getBlockState()).getOpposite()) {
+                    this.slot.setStack(auger.getInventory().insertSlot(before, 0, false));
+                }
             } else if (!this.isRearPowered()) {
                 final IItemHandler inventory = this.getInventory();
                 if (inventory != null) {
@@ -273,7 +281,7 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             }
             return;
         }
-        if (this.isRearPowered()) {
+        if (this.isRearPowered() || this.rearPort() != null || this.rearConnector() != null || this.rearAuger() != null) {
             return;
         }
         final IItemHandler inventory = this.getInventory();
@@ -291,7 +299,7 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     }
 
     @Nullable
-    private static Direction augerFlow(final AugerShaftBlockEntity auger) {
+    static Direction augerFlow(final AugerShaftBlockEntity auger) {
         if (auger.getSpeed() == 0.0F) {
             return null;
         }
@@ -300,13 +308,16 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
     }
 
     @Nullable
-    private AugerShaftBlockEntity rearAuger(final boolean incoming) {
+    private AugerShaftBlockEntity rearAuger() {
         final Direction side = FlexibleAugerPortBlock.getInventorySide(this.getBlockState());
-        if (this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final AugerShaftBlockEntity auger
-                && augerFlow(auger) == (incoming ? side.getOpposite() : side)) {
-            return auger;
-        }
-        return null;
+        return this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final AugerShaftBlockEntity auger ? auger : null;
+    }
+
+    @Nullable
+    private FlexibleAugerConnectorBlockEntity rearConnector() {
+        final Direction side = FlexibleAugerPortBlock.getInventorySide(this.getBlockState());
+        return this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final FlexibleAugerConnectorBlockEntity connector
+                && connector.getFlangeDirection() == side.getOpposite() ? connector : null;
     }
 
     @Nullable
@@ -322,6 +333,28 @@ public class FlexibleAugerPortBlockEntity extends KineticBlockEntity implements 
             }
         }
         return null;
+    }
+
+    @Nullable
+    private FlexibleAugerPortBlockEntity rearPort() {
+        final Direction side = FlexibleAugerPortBlock.getInventorySide(this.getBlockState());
+        if (this.level.getBlockEntity(this.worldPosition.relative(side)) instanceof final FlexibleAugerPortBlockEntity port
+                && FlexibleAugerPortBlock.getInventorySide(port.getBlockState()) == side.getOpposite()) {
+            return port;
+        }
+        return null;
+    }
+
+    public ItemStack acceptFromRear(final ItemStack stack) {
+        if (this.getMode() != Mode.PULLING) {
+            return stack;
+        }
+        final int count = stack.getCount();
+        final ItemStack left = this.slot.insert(stack);
+        if (left.getCount() != count) {
+            this.notifyUpdate();
+        }
+        return left;
     }
 
     public ItemStack acceptFromLine(final ItemStack stack) {
