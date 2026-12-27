@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultMenu;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
@@ -41,6 +42,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogistics;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsData;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -3991,6 +3993,17 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected void slotClicked(@Nullable final Slot slot, final int slotId, final int mouseButton, final ClickType type) {
+        if (type == ClickType.QUICK_MOVE && slot != null && slot.hasItem() && slotId >= 0 && slotId < 36
+                && !(slot.getItem().getItem() instanceof VaultUpgradeItem)
+                && !(this.menu.isEditingCategory() && slot.getItem().getItem() instanceof FilterItem)) {
+            this.playUiSound(SoundEvents.WOOL_STEP, 0.75F, 1.8F);
+            this.playUiSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 1.8F);
+        }
+        super.slotClicked(slot, slotId, mouseButton, type);
     }
 
     private void send(final ItemStack item, final PortAVaultMenu.Action action) {
