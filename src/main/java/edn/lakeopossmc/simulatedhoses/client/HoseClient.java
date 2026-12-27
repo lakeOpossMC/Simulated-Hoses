@@ -53,6 +53,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultKeys;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultLayer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultRenderer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultUpgradeSlotRender;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultDragClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultEquipClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient;
@@ -115,6 +116,12 @@ public final class HoseClient {
             ItemProperties.register(HoseItems.PORT_A_VAULT.get(), SimulatedHosesMod.asResource("frog"),
                     (stack, level, entity, seed) -> VaultLogisticsUpgradeItem.installed(
                             stack.getOrDefault(HoseDataComponents.VAULT_UPGRADES.get(), VaultUpgrades.EMPTY)) ? 1.0F : 0.0F);
+            for (final Item upgrade : List.of(HoseItems.PORT_A_VAULT_CRAFTING_UPGRADE.get(), HoseItems.PORT_A_VAULT_CUTTING_UPGRADE.get(),
+                    HoseItems.PORT_A_VAULT_COMPACTING_UPGRADE.get(), HoseItems.PORT_A_VAULT_PROCESSING_UPGRADE.get(),
+                    HoseItems.PORT_A_VAULT_SMITHING_UPGRADE.get(), HoseItems.PORT_A_VAULT_LOGISTICS_UPGRADE.get())) {
+                ItemProperties.register(upgrade, SimulatedHosesMod.asResource("active"),
+                        (stack, level, entity, seed) -> VaultUpgradeSlotRender.active() ? 1.0F : 0.0F);
+            }
             for (final Item clamp : List.of(HoseItems.CLAMP.get(), HoseItems.LARGE_CLAMP.get())) {
                 ItemProperties.register(clamp, SimulatedHosesMod.asResource("color"), (stack, level, entity, seed) -> ClampColors.modelIndex(ClampColors.of(stack)));
             }

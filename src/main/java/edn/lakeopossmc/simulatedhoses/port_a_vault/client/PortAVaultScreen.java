@@ -3996,6 +3996,22 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
     }
 
     @Override
+    protected void renderSlot(final GuiGraphics graphics, final Slot slot) {
+        boolean on = false;
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (this.menu.slots.get(PortAVaultMenu.CATEGORY_SLOT - VaultUpgrades.SLOTS + i) == slot) {
+                on = this.menu.isUpgradeOn(i);
+            }
+        }
+        VaultUpgradeSlotRender.setActive(on);
+        try {
+            super.renderSlot(graphics, slot);
+        } finally {
+            VaultUpgradeSlotRender.setActive(false);
+        }
+    }
+
+    @Override
     protected void slotClicked(@Nullable final Slot slot, final int slotId, final int mouseButton, final ClickType type) {
         if (type == ClickType.QUICK_MOVE && slot != null && slot.hasItem() && slotId >= 0 && slotId < 36
                 && !(slot.getItem().getItem() instanceof VaultUpgradeItem)
