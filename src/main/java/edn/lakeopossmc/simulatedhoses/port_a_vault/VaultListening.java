@@ -306,7 +306,7 @@ public final class VaultListening {
             }
             VaultLogistics.setData(access, data.withOutbox(outbox));
             final Shipment first = part.getFirst();
-            VaultLogistics.linkEffect(first.level(), first.base(), access instanceof VaultAccess.Worn && first.owner() != null
+            VaultLogistics.linkEffect(access, first.level(), first.base(), access instanceof VaultAccess.Worn && first.owner() != null
                     ? first.level().getPlayerByUUID(first.owner()) : null);
         }
     }

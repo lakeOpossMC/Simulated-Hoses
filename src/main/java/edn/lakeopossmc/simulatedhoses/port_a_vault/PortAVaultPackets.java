@@ -52,6 +52,7 @@ public final class PortAVaultPackets {
                 })
                 .playToClient(Refused.TYPE, Refused.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen.receive(packet))
                 .playToClient(SendResult.TYPE, SendResult.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen.receive(packet))
+                .playToClient(LogisticsSound.TYPE, LogisticsSound.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToClient(WornLink.TYPE, WornLink.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToClient(FrogSpit.TYPE, FrogSpit.CODEC, (packet, context) -> edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient.receive(packet))
                 .playToServer(Equip.TYPE, Equip.CODEC, (packet, context) -> {
@@ -172,6 +173,21 @@ public final class PortAVaultPackets {
                 ByteBufCodecs.stringUtf8(VaultLogisticsData.MAX_ADDRESS * 4), FrogAddress::address,
                 ByteBufCodecs.BOOL, FrogAddress::own,
                 FrogAddress::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record LogisticsSound(int sound, double x, double y, double z) implements CustomPacketPayload {
+        public static final Type<LogisticsSound> TYPE = new Type<>(SimulatedHosesMod.asResource("port_a_vault_logistics_sound"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, LogisticsSound> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LogisticsSound::sound,
+                ByteBufCodecs.DOUBLE, LogisticsSound::x,
+                ByteBufCodecs.DOUBLE, LogisticsSound::y,
+                ByteBufCodecs.DOUBLE, LogisticsSound::z,
+                LogisticsSound::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

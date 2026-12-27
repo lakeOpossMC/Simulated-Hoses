@@ -9,6 +9,7 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultCuttingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultMute;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingData;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultProcessingUpgradeItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultSmithingData;
@@ -114,6 +115,13 @@ public final class VaultUpgradeTooltips {
                 rows.add(new Row(Component.translatable(TIP + "outbox"), number(data.outbox().size())));
             }
             held = data.slots();
+        }
+        final String sound = stack.getItem() instanceof VaultCuttingUpgradeItem ? "cutting_sound"
+                : stack.getItem() instanceof VaultCompactingUpgradeItem ? "compacting_sound"
+                : stack.getItem() instanceof VaultProcessingUpgradeItem ? "processing_sound"
+                : stack.getItem() instanceof VaultLogisticsUpgradeItem ? "logistics_sound" : null;
+        if (sound != null) {
+            rows.add(row(sound, onOff(!VaultMute.of(stack))));
         }
         final List<Component> lines = aligned(rows);
         items(lines, held);

@@ -78,6 +78,12 @@ public final class HoseDataComponents {
                     builder -> builder.persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> VAULT_UPGRADE_MUTED =
+            COMPONENTS.registerComponentType(
+                    "vault_upgrade_muted",
+                    builder -> builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL)
+            );
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> VAULT_CHARGE =
             COMPONENTS.registerComponentType(
                     "vault_charge",

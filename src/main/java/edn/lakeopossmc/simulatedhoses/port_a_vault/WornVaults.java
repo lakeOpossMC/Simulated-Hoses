@@ -46,7 +46,8 @@ public final class WornVaults {
     public static void tick(final ServerTickEvent.Post event) {
         for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             final ItemStack worn = WornVaultSlots.find(player);
-            if (worn.getItem() instanceof PortAVaultItem && VaultCompacting.compactedSinceSound(worn)) {
+            if (worn.getItem() instanceof PortAVaultItem && VaultCompacting.compactedSinceSound(worn)
+                    && !VaultMute.in(worn, VaultCompactingUpgradeItem.class)) {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new PortAVaultPackets.PressSound(player.getX(), player.getY() + 1, player.getZ()));
             }
             VaultLogistics.tickWorn(player, worn);

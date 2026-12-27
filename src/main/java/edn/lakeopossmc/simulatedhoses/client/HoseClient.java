@@ -53,7 +53,6 @@ import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultKeys;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultLayer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultRenderer;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultScreen;
-import edn.lakeopossmc.simulatedhoses.port_a_vault.client.PortAVaultUiState;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultDragClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultEquipClient;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.client.VaultFrogClient;
@@ -75,7 +74,6 @@ public final class HoseClient {
     public static void init(final IEventBus modEventBus) {
         HosePartialModels.init();
         VaultFrogRendering.init();
-        VaultLogistics.frogMuted = PortAVaultUiState::frogMuted;
         DyeFluidsClient.init(modEventBus);
         modEventBus.addListener(HoseClient::registerRenderers);
         modEventBus.addListener((RegisterMenuScreensEvent event) -> {

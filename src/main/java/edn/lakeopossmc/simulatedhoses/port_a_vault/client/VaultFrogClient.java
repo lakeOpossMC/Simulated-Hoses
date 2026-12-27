@@ -4,6 +4,8 @@ import edn.lakeopossmc.simulatedhoses.HoseDataComponents;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultItem;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.PortAVaultPackets;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultLogisticsUpgradeItem;
+import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultMute;
+import net.minecraft.world.entity.LivingEntity;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.VaultUpgrades;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaultSlots;
 import edn.lakeopossmc.simulatedhoses.port_a_vault.WornVaults;
@@ -72,6 +74,12 @@ public final class VaultFrogClient {
         HEADS_SEEN.put(entityId, gameTime);
     }
 
+    public static void receive(final PortAVaultPackets.LogisticsSound packet) {
+        if (Minecraft.getInstance().level != null) {
+            VaultLogistics.playLogisticsSound(Minecraft.getInstance().level, packet);
+        }
+    }
+
     public static void receive(final PortAVaultPackets.WornLink packet) {
         final ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
@@ -98,11 +106,15 @@ public final class VaultFrogClient {
         if (wearer != null) {
             final Vec3 at = wearer.position().add(0, 1.5, 0);
             if (packet.catching()) {
-                VaultLogistics.frogCatchSound(level, at);
+                VaultLogistics.frogCatchSound(level, at, muted(wearer));
             } else {
-                VaultLogistics.frogSpitSound(level, at);
+                VaultLogistics.frogSpitSound(level, at, muted(wearer));
             }
         }
+    }
+
+    private static boolean muted(@Nullable final Entity wearer) {
+        return wearer instanceof final LivingEntity living && VaultMute.in(WornVaultSlots.find(living), VaultLogisticsUpgradeItem.class);
     }
 
     @Nullable
@@ -131,13 +143,13 @@ public final class VaultFrogClient {
             }
             final Vec3 at = player.position().add(0, 1.5, 0);
             if (target > 0 && open.getChaseTarget() == 0) {
-                VaultLogistics.frogOpenSound(level, at);
+                VaultLogistics.frogOpenSound(level, at, VaultMute.in(worn, VaultLogisticsUpgradeItem.class));
             }
             open.updateChaseTarget(target);
             final boolean wasOpen = open.getValue() > 0;
             open.tickChaser();
             if (wasOpen && open.getValue() == 0) {
-                VaultLogistics.frogCloseSound(level, at);
+                VaultLogistics.frogCloseSound(level, at, VaultMute.in(worn, VaultLogisticsUpgradeItem.class));
                 OPEN.remove(player.getId());
             }
         }
@@ -159,7 +171,7 @@ public final class VaultFrogClient {
             final float progress = spit.progress(time, 0);
             if (!spit.catching && !spit.landed && progress >= 0.2F) {
                 spit.landed = true;
-                VaultLogistics.landSound(level, spit.target);
+                VaultLogistics.landSound(level, spit.target, muted(level.getEntity(entry.getIntKey())));
             }
             return progress >= 1 || time < spit.start;
         });

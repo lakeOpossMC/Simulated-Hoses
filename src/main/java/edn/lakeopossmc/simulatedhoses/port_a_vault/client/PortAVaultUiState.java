@@ -17,65 +17,13 @@ import java.util.Set;
 public final class PortAVaultUiState {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Path FILE = FMLPaths.GAMEDIR.get().resolve("simulatedhoses_screen.properties");
-    private static final String PRESS_MUTED = "pressMuted";
-    private static final String SAW_MUTED = "sawMuted";
-    private static final String FURNACE_MUTED = "furnaceMuted";
-    private static final String FROG_MUTED = "frogMuted";
     private static final String LOGISTICS_PAGE = "logisticsPage";
     private static final String SETTINGS_OPEN = "settingsOpen.";
     private static boolean loaded;
-    private static boolean pressMuted;
-    private static boolean sawMuted;
-    private static boolean furnaceMuted;
-    private static boolean frogMuted;
     private static int logisticsPage;
     private static final Set<String> SETTINGS_SHOWN = new HashSet<>();
 
     private PortAVaultUiState() {
-    }
-
-    public static boolean pressMuted() {
-        load();
-        return pressMuted;
-    }
-
-    public static void setPressMuted(final boolean muted) {
-        load();
-        pressMuted = muted;
-        save();
-    }
-
-    public static boolean sawMuted() {
-        load();
-        return sawMuted;
-    }
-
-    public static void setSawMuted(final boolean muted) {
-        load();
-        sawMuted = muted;
-        save();
-    }
-
-    public static boolean furnaceMuted() {
-        load();
-        return furnaceMuted;
-    }
-
-    public static void setFurnaceMuted(final boolean muted) {
-        load();
-        furnaceMuted = muted;
-        save();
-    }
-
-    public static boolean frogMuted() {
-        load();
-        return frogMuted;
-    }
-
-    public static void setFrogMuted(final boolean muted) {
-        load();
-        frogMuted = muted;
-        save();
     }
 
     public static int logisticsPage() {
@@ -117,10 +65,6 @@ public final class PortAVaultUiState {
         } catch (final IOException exception) {
             LOGGER.warn("Couldn't read {}", FILE, exception);
         }
-        pressMuted = Boolean.parseBoolean(properties.getProperty(PRESS_MUTED, "false"));
-        sawMuted = Boolean.parseBoolean(properties.getProperty(SAW_MUTED, "false"));
-        furnaceMuted = Boolean.parseBoolean(properties.getProperty(FURNACE_MUTED, "false"));
-        frogMuted = Boolean.parseBoolean(properties.getProperty(FROG_MUTED, "false"));
         try {
             logisticsPage = Math.floorMod(Integer.parseInt(properties.getProperty(LOGISTICS_PAGE, "0")), 3);
         } catch (final NumberFormatException ignored) {
@@ -135,10 +79,6 @@ public final class PortAVaultUiState {
 
     private static void save() {
         final Properties properties = new Properties();
-        properties.setProperty(PRESS_MUTED, Boolean.toString(pressMuted));
-        properties.setProperty(SAW_MUTED, Boolean.toString(sawMuted));
-        properties.setProperty(FURNACE_MUTED, Boolean.toString(furnaceMuted));
-        properties.setProperty(FROG_MUTED, Boolean.toString(frogMuted));
         properties.setProperty(LOGISTICS_PAGE, Integer.toString(logisticsPage));
         for (final String panel : SETTINGS_SHOWN) {
             properties.setProperty(SETTINGS_OPEN + panel, "true");

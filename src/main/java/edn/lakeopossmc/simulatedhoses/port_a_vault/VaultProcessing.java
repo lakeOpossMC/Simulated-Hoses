@@ -355,7 +355,7 @@ public final class VaultProcessing {
             }
         }
         if (burn > 0) {
-            if (level.random.nextFloat() < SOUND_CHANCE) {
+            if (level.random.nextFloat() < SOUND_CHANCE && !VaultMute.in(access.upgrades(), VaultProcessingUpgradeItem.class)) {
                 final RecipeType<?> station = station(level, items.get(VaultProcessingData.INPUT));
                 nearby.accept(new PortAVaultPackets.FurnaceSound(xpAt.x, xpAt.y, xpAt.z,
                         station == RecipeType.BLASTING ? PortAVaultPackets.FurnaceSound.BLAST_FURNACE

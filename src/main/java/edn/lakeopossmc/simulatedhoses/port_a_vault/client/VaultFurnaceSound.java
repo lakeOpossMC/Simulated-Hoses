@@ -14,7 +14,7 @@ public final class VaultFurnaceSound {
 
     public static void play(final PortAVaultPackets.FurnaceSound packet) {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || PortAVaultUiState.furnaceMuted()) {
+        if (minecraft.level == null) {
             return;
         }
         minecraft.level.playLocalSound(packet.x(), packet.y(), packet.z(), switch (packet.station()) {

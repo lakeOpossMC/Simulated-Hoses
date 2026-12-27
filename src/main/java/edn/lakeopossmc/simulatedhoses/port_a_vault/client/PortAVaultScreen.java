@@ -77,6 +77,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -1284,6 +1285,15 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         PacketDistributor.sendToServer(new PortAVaultPackets.Category(this.menu.containerId, action.ordinal(), index, toEnd, name));
     }
 
+    private void toggleMute(final Class<? extends Item> type) {
+        final int slot = this.menu.upgradeSlot(type);
+        if (slot < 0 || this.minecraft.gameMode == null) {
+            return;
+        }
+        this.playToggleSound(this.menu.muted(type));
+        this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, PortAVaultMenu.MUTE_BUTTON + slot);
+    }
+
     private void playToggleSound(final boolean turningOn) {
         this.playUiSound(turningOn ? SoundEvents.COPPER_BULB_TURN_ON : SoundEvents.COPPER_BULB_TURN_OFF, 1, 1);
     }
@@ -1637,7 +1647,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         graphics.blit(COMPACTING_TEXTURE, left, top, 0, 0, PortAVaultMenu.CRAFTING_WIDTH, CRAFTING_HEIGHT, 256, 256);
         this.renderPanelTitle(graphics, "compacting", left, top);
         this.renderFilterBoard(graphics, PortAVaultMenu.FilterTarget.COMPACTING, COMPACTING_TEXTURE, partialTicks, left, top);
-        renderMute(graphics, left + MUTE_X, top + MUTE_Y, PortAVaultUiState.pressMuted(), this.overMute(mouseX, mouseY));
+        renderMute(graphics, left + MUTE_X, top + MUTE_Y, this.menu.muted(VaultCompactingUpgradeItem.class), this.overMute(mouseX, mouseY));
         graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + PortAVaultMenu.CRAFTING_WIDTH, top + CRAFTING_HEIGHT);
         this.renderPress(graphics, left, top);
         graphics.disableScissor();
@@ -1671,7 +1681,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         }
         final float time = stroking ? now - this.pressStart : 0;
         final float phase = time % PRESS_CYCLE;
-        if (stroking && !PortAVaultUiState.pressMuted() && this.lastPressPhase < PRESS_LANDS && phase >= PRESS_LANDS
+        if (stroking && !this.menu.muted(VaultCompactingUpgradeItem.class) && this.lastPressPhase < PRESS_LANDS && phase >= PRESS_LANDS
                 && this.minecraft.player != null) {
             final Player player = this.minecraft.player;
             AllSoundEvents.MECHANICAL_PRESS_ACTIVATION.play(player.level(), player, player.getX(), player.getY(), player.getZ(), PRESS_VOLUME, PRESS_PITCH);
@@ -2032,7 +2042,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     private void playCutSound() {
         final int cuts = this.menu.cuts();
-        if (this.seenCuts >= 0 && cuts != this.seenCuts && !PortAVaultUiState.sawMuted()) {
+        if (this.seenCuts >= 0 && cuts != this.seenCuts && !this.menu.muted(VaultCuttingUpgradeItem.class)) {
             this.playUiSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1, 1);
         }
         this.seenCuts = cuts;
@@ -2085,7 +2095,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             graphics.blit(PROCESSING_TEXTURE, left + ARROW_X, top + ARROW_Y, ARROW_U, ARROW_V, arrow, ARROW_HEIGHT, 256, 256);
         }
         this.renderStation(graphics, left, top, this.menu.getSlot(PortAVaultMenu.PROCESSING_INPUT_SLOT).getItem(), data.lit());
-        renderMute(graphics, left + FURNACE_MUTE_X, top + FURNACE_MUTE_Y, PortAVaultUiState.furnaceMuted(), this.overFurnaceMute(mouseX, mouseY));
+        renderMute(graphics, left + FURNACE_MUTE_X, top + FURNACE_MUTE_Y, this.menu.muted(VaultProcessingUpgradeItem.class), this.overFurnaceMute(mouseX, mouseY));
         graphics.blit(PROCESSING_TEXTURE, left + FEED_X, top + FEED_Y, data.autoFeed() ? FEED_ON_U : FEED_OFF_U, FEED_V, FEED_SIZE, FEED_SIZE, 256, 256);
         this.renderFooter(graphics, SideTab.PROCESSING, left, top, mouseX, mouseY);
     }
@@ -2692,6 +2702,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         return -1;
     }
 
+    private void playLogisticsSound(final SoundEvent sound, final float volume, final float pitch) {
+        if (!this.menu.muted(VaultLogisticsUpgradeItem.class)) {
+            this.playUiSound(sound, volume, pitch);
+        }
+    }
+
     private void addToOrder(final BigItemStack available, final int amount, final boolean scrolled) {
         final int index = this.orderIndexOf(available.stack);
         if (index >= 0) {
@@ -2699,12 +2715,12 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             final int current = ordered.count;
             ordered.count = Math.min(available.count, ordered.count + amount);
             if (scrolled && ordered.count != current) {
-                this.playUiSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
+                this.playLogisticsSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
             }
         } else if (this.requestOrder.size() < VaultRequests.MAX_ORDER) {
             this.requestOrder.add(new BigItemStack(available.stack.copyWithCount(1), Math.min(available.count, amount)));
-            this.playUiSound(SoundEvents.WOOL_STEP, 0.75F, 1.2F);
-            this.playUiSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 0.8F);
+            this.playLogisticsSound(SoundEvents.WOOL_STEP, 0.75F, 1.2F);
+            this.playLogisticsSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 0.8F);
         }
     }
 
@@ -2717,10 +2733,10 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         ordered.count -= amount;
         if (ordered.count <= 0) {
             this.requestOrder.remove(index);
-            this.playUiSound(SoundEvents.WOOL_STEP, 0.75F, 1.8F);
-            this.playUiSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 1.8F);
+            this.playLogisticsSound(SoundEvents.WOOL_STEP, 0.75F, 1.8F);
+            this.playLogisticsSound(SoundEvents.BAMBOO_WOOD_STEP, 0.75F, 1.8F);
         } else if (scrolled && ordered.count != current) {
-            this.playUiSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
+            this.playLogisticsSound(AllSoundEvents.SCROLL_VALUE.getMainEvent(), 0.25F, 1.2F);
         }
     }
 
@@ -3019,7 +3035,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     public static void receive(final PortAVaultPackets.Refused packet) {
         if (Minecraft.getInstance().screen instanceof final PortAVaultScreen screen && screen.menu.containerId == packet.containerId()) {
-            screen.playUiSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
+            screen.playLogisticsSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
             screen.requestSuccessTicks = 0;
         }
     }
@@ -3028,7 +3044,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         if (Minecraft.getInstance().screen instanceof final PortAVaultScreen screen && screen.menu.containerId == packet.containerId()) {
             screen.sendProblem = packet.problem().isEmpty() ? null : packet.problem();
             if (screen.sendProblem != null && !VaultLogistics.WAITING.equals(screen.sendProblem)) {
-                screen.playUiSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
+                screen.playLogisticsSound(AllSoundEvents.DENY.getMainEvent(), 1, 1);
             }
         }
     }
@@ -3060,7 +3076,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
 
     private void renderBoxFrog(final GuiGraphics graphics, final int left, final int top, final float partialTicks, final int mouseX, final int mouseY) {
         final boolean hovered = this.overBoxFrog(mouseX, mouseY);
-        if (hovered && !this.boxFrogHovered && !PortAVaultUiState.frogMuted()) {
+        if (hovered && !this.boxFrogHovered && !this.menu.muted(VaultLogisticsUpgradeItem.class)) {
             final float pitch = 0.9F + this.minecraft.level.random.nextFloat() * 0.2F;
             for (int i = 0; i < 2; i++) {
                 this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FROG_AMBIENT, pitch, 1));
@@ -3118,7 +3134,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                     FROG_SEND_TEXT_COLOR, false);
         }
         if (!this.logisticsRequestPage) {
-            renderMute(graphics, sheet, left + FROG_MUTE_X, top + FROG_MUTE_Y, PortAVaultUiState.frogMuted(), this.overFrogMute(mouseX, mouseY));
+            renderMute(graphics, sheet, left + FROG_MUTE_X, top + FROG_MUTE_Y, this.menu.muted(VaultLogisticsUpgradeItem.class), this.overFrogMute(mouseX, mouseY));
         }
         graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + PortAVaultMenu.CRAFTING_WIDTH, top + CRAFTING_HEIGHT);
         graphics.pose().pushPose();
@@ -3213,7 +3229,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
         graphics.blit(CUTTING_TEXTURE, left + CUT_BOX_BOTTOM_X, top + CRAFTING_HEIGHT, CUT_BOX_BOTTOM_X, CRAFTING_HEIGHT,
                 CUT_BOX_BOTTOM_WIDTH, CUT_BOX_BOTTOM_HEIGHT, 256, 256);
         this.renderPanelTitle(graphics, "cutting", left, top);
-        renderMute(graphics, left + SAW_MUTE_X, top + SAW_MUTE_Y, PortAVaultUiState.sawMuted(), this.overSawMute(mouseX, mouseY));
+        renderMute(graphics, left + SAW_MUTE_X, top + SAW_MUTE_Y, this.menu.muted(VaultCuttingUpgradeItem.class), this.overSawMute(mouseX, mouseY));
         graphics.enableScissor(Math.max(left, this.leftPos + VAULT_RIGHT_EDGE), top, left + CUTTING_TEXTURE_WIDTH, top + CUTTING_HEIGHT);
         this.renderSaw(graphics, left, top);
         graphics.disableScissor();
@@ -3513,11 +3529,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return;
         }
         if (this.overMute(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(this.font, this.toggleTooltip("compacting_sound", !PortAVaultUiState.pressMuted()), mouseX, mouseY);
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("compacting_sound", !this.menu.muted(VaultCompactingUpgradeItem.class)), mouseX, mouseY);
             return;
         }
         if (this.overSawMute(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(this.font, this.toggleTooltip("cutting_sound", !PortAVaultUiState.sawMuted()), mouseX, mouseY);
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("cutting_sound", !this.menu.muted(VaultCuttingUpgradeItem.class)), mouseX, mouseY);
             return;
         }
         if (this.overPage(mouseX, mouseY)) {
@@ -3553,7 +3569,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return;
         }
         if (this.overFurnaceMute(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_sound", !PortAVaultUiState.furnaceMuted()), mouseX, mouseY);
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("processing_sound", !this.menu.muted(VaultProcessingUpgradeItem.class)), mouseX, mouseY);
             return;
         }
         if (this.overOwnAddress(mouseX, mouseY) && !this.ownAddress.isFocused()) {
@@ -3564,7 +3580,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return;
         }
         if (this.overFrogMute(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(this.font, this.toggleTooltip("logistics_sound", !PortAVaultUiState.frogMuted()), mouseX, mouseY);
+            graphics.renderComponentTooltip(this.font, this.toggleTooltip("logistics_sound", !this.menu.muted(VaultLogisticsUpgradeItem.class)), mouseX, mouseY);
             return;
         }
         if (this.overCompactNow(mouseX, mouseY)) {
@@ -3751,13 +3767,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return true;
         }
         if (button == 0 && this.overMute(mouseX, mouseY)) {
-            this.playToggleSound(PortAVaultUiState.pressMuted());
-            PortAVaultUiState.setPressMuted(!PortAVaultUiState.pressMuted());
+            this.toggleMute(VaultCompactingUpgradeItem.class);
             return true;
         }
         if (button == 0 && this.overSawMute(mouseX, mouseY)) {
-            this.playToggleSound(PortAVaultUiState.sawMuted());
-            PortAVaultUiState.setSawMuted(!PortAVaultUiState.sawMuted());
+            this.toggleMute(VaultCuttingUpgradeItem.class);
             return true;
         }
         if ((button == 0 || button == 1) && this.overPage(mouseX, mouseY)) {
@@ -3768,7 +3782,7 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
                 PortAVaultUiState.setLogisticsPage(page % 3);
                 this.requestScroll.startWithValue(0);
                 if (this.logisticsRequestPage) {
-                    this.playUiSound(SoundEvents.WOOD_HIT, 0.5F, 1.5F);
+                    this.playLogisticsSound(SoundEvents.WOOD_HIT, 0.5F, 1.5F);
                 }
             } else {
                 this.feedingPage = !this.feedingPage;
@@ -3785,13 +3799,11 @@ public class PortAVaultScreen extends AbstractSimiContainerScreen<PortAVaultMenu
             return true;
         }
         if (button == 0 && this.overFurnaceMute(mouseX, mouseY)) {
-            this.playToggleSound(PortAVaultUiState.furnaceMuted());
-            PortAVaultUiState.setFurnaceMuted(!PortAVaultUiState.furnaceMuted());
+            this.toggleMute(VaultProcessingUpgradeItem.class);
             return true;
         }
         if (button == 0 && this.overFrogMute(mouseX, mouseY)) {
-            this.playToggleSound(PortAVaultUiState.frogMuted());
-            PortAVaultUiState.setFrogMuted(!PortAVaultUiState.frogMuted());
+            this.toggleMute(VaultLogisticsUpgradeItem.class);
             return true;
         }
         final FilterHit anyHit = button == 0 || button == 1 ? this.filterAt(mouseX, mouseY) : null;

@@ -22,6 +22,7 @@ import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -221,6 +222,7 @@ public class PortAVaultMenu extends AbstractContainerMenu {
     public static final int LOGISTICS_AUTO_PACK_BUTTON = 99;
     public static final int LOGISTICS_AUTO_PACK_BACK_BUTTON = 94;
     public static final int LOGISTICS_FILTER_OFFSET = 6000;
+    public static final int MUTE_BUTTON = 8000;
     public static final int LOGISTICS_FILTER_CLEAR_BUTTON = LOGISTICS_FILTER_OFFSET + COMPACTING_CLEAR_BUTTON;
     private final Container packingSlots;
     private boolean logisticsVisible;
@@ -485,6 +487,20 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         return this.slots.get(PLAYER_SLOTS + slot).getItem();
     }
 
+    public int upgradeSlot(final Class<? extends Item> type) {
+        for (int i = 0; i < VaultUpgrades.SLOTS; i++) {
+            if (type.isInstance(this.upgrade(i).getItem())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public boolean muted(final Class<? extends Item> type) {
+        final int slot = this.upgradeSlot(type);
+        return slot >= 0 && VaultMute.of(this.upgrade(slot));
+    }
+
     public boolean isUpgradeOn(final int slot) {
         return (this.upgradesOn.get() & (1 << slot)) != 0;
     }
@@ -539,6 +555,15 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         if (this.access != null && (id >= PROCESSING_AUTO_BUTTON && id <= PROCESSING_FEED_BUTTON || isFilterButton(id - PROCESSING_FILTER_OFFSET)
                 || isFilterButton(id - FEEDING_FILTER_OFFSET))) {
             return this.processingButton(id);
+        }
+        if (this.access != null && id >= MUTE_BUTTON && id < MUTE_BUTTON + VaultUpgrades.SLOTS) {
+            final VaultUpgrades upgrades = this.access.upgrades();
+            final ItemStack upgrade = upgrades.items().get(id - MUTE_BUTTON);
+            if (!(upgrade.getItem() instanceof VaultUpgradeItem)) {
+                return false;
+            }
+            this.access.setUpgrades(upgrades.with(id - MUTE_BUTTON, VaultMute.toggled(upgrade)));
+            return true;
         }
         if (this.access != null && id == LOGISTICS_SEND_BUTTON) {
             return this.sendPackage();
@@ -2171,12 +2196,12 @@ public class PortAVaultMenu extends AbstractContainerMenu {
         this.holdWornRequests(serverPlayer);
         final String problem = VaultRequests.order(serverPlayer.level(), this.access, serverPlayer, order);
         if (problem == null || problem.equals("logistics_request_partial")) {
-            AllSoundEvents.STOCK_TICKER_REQUEST.playOnServer(serverPlayer.level(), this.access instanceof final PortAVaultBlockEntity vault
-                    ? vault.getBlockPos() : serverPlayer.blockPosition());
+            VaultLogistics.logisticsSound(this.access, serverPlayer.level(), Vec3.atCenterOf(this.access instanceof final PortAVaultBlockEntity vault
+                    ? vault.getBlockPos() : serverPlayer.blockPosition()), VaultLogistics.REQUEST_SOUND);
             if (this.access instanceof final PortAVaultBlockEntity vault) {
-                VaultLogistics.linkEffect(serverPlayer.level(), VaultLogistics.frogBase(vault.getBlockPos()), null);
+                VaultLogistics.linkEffect(this.access, serverPlayer.level(), VaultLogistics.frogBase(vault.getBlockPos()), null);
             } else {
-                VaultLogistics.linkEffect(serverPlayer.level(), VaultLogistics.wornBase(serverPlayer), serverPlayer);
+                VaultLogistics.linkEffect(this.access, serverPlayer.level(), VaultLogistics.wornBase(serverPlayer), serverPlayer);
             }
         }
         if (problem != null && !problem.equals("logistics_request_partial")) {

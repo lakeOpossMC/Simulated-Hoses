@@ -14,8 +14,7 @@ public final class VaultPressSound {
 
     public static void play(final PortAVaultPackets.PressSound packet) {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || PortAVaultUiState.pressMuted()
-                || minecraft.screen instanceof final PortAVaultScreen screen && screen.showsPress()) {
+        if (minecraft.level == null || minecraft.player == null || minecraft.screen instanceof final PortAVaultScreen screen && screen.showsPress()) {
             return;
         }
         AllSoundEvents.MECHANICAL_PRESS_ACTIVATION.play(minecraft.level, minecraft.player, packet.x(), packet.y(), packet.z(), VOLUME, PITCH);

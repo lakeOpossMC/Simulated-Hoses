@@ -41,7 +41,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -101,40 +100,60 @@ public final class VaultLogistics {
     }
 
     //#region // --- SOUNDS --- //
-    public static BooleanSupplier frogMuted = () -> false;
-
-    private static boolean muted(final Level level) {
-        return level.isClientSide() && frogMuted.getAsBoolean();
+    public static boolean muted(final VaultAccess access) {
+        return VaultMute.in(access.upgrades(), VaultLogisticsUpgradeItem.class);
     }
 
-    public static void frogOpenSound(final Level level, final Vec3 at) {
-        if (!muted(level)) {
+    public static void frogOpenSound(final Level level, final Vec3 at, final boolean muted) {
+        if (!muted) {
             AllSoundEvents.FROGPORT_OPEN.playAt(level, at, 0.5F, 1, false);
         }
     }
 
-    public static void frogCloseSound(final Level level, final Vec3 at) {
-        if (!muted(level)) {
+    public static void frogCloseSound(final Level level, final Vec3 at, final boolean muted) {
+        if (!muted) {
             AllSoundEvents.FROGPORT_CLOSE.playAt(level, at, 1.0F, 1.25F + level.random.nextFloat() * 0.25F, false);
         }
     }
 
-    public static void frogSpitSound(final Level level, final Vec3 at) {
-        if (!muted(level)) {
+    public static void frogSpitSound(final Level level, final Vec3 at, final boolean muted) {
+        if (!muted) {
             AllSoundEvents.FROGPORT_OPEN.playAt(level, at, 0.5F, 1, false);
             AllSoundEvents.FROGPORT_DEPOSIT.playAt(level, at, 1, 1, false);
         }
     }
 
-    public static void frogCatchSound(final Level level, final Vec3 at) {
-        if (!muted(level)) {
+    public static void frogCatchSound(final Level level, final Vec3 at, final boolean muted) {
+        if (!muted) {
             AllSoundEvents.FROGPORT_OPEN.playAt(level, at, 0.5F, 1, false);
             AllSoundEvents.FROGPORT_CATCH.playAt(level, at, 1, 1, false);
         }
     }
 
-    public static void landSound(final Level level, final Vec3 at) {
-        if (!muted(level)) {
+    public static final int PACKAGE_SOUND = 0;
+    public static final int LINK_SOUND = 1;
+    public static final int REQUEST_SOUND = 2;
+    private static final double SOUND_RANGE = 24;
+
+    public static void logisticsSound(final VaultAccess access, final Level level, final Vec3 at, final int sound) {
+        if (level instanceof final ServerLevel server && !muted(access)) {
+            PacketDistributor.sendToPlayersNear(server, null, at.x, at.y, at.z, SOUND_RANGE, new PortAVaultPackets.LogisticsSound(sound, at.x, at.y, at.z));
+        }
+    }
+
+    public static void playLogisticsSound(final Level level, final PortAVaultPackets.LogisticsSound packet) {
+        final Vec3 at = new Vec3(packet.x(), packet.y(), packet.z());
+        switch (packet.sound()) {
+            case PACKAGE_SOUND -> AllSoundEvents.PACKAGER.playAt(level, at, 1, 1, true);
+            case LINK_SOUND -> AllSoundEvents.STOCK_LINK.playAt(level, at, 1, 1, false);
+            case REQUEST_SOUND -> AllSoundEvents.STOCK_TICKER_REQUEST.playAt(level, at, 1, 1, false);
+            default -> {
+            }
+        }
+    }
+
+    public static void landSound(final Level level, final Vec3 at, final boolean muted) {
+        if (!muted) {
             level.playLocalSound(at.x, at.y, at.z, SoundEvents.CHAIN_STEP, SoundSource.BLOCKS, 0.25F, 1.2F, false);
         }
     }
@@ -446,7 +465,9 @@ public final class VaultLogistics {
         }
         final String problem;
         final Consumer<ItemStack> spit;
+        final Vec3 at;
         if (access instanceof final PortAVaultBlockEntity vault) {
+            at = Vec3.atCenterOf(vault.getBlockPos());
             final ChainSpot spot = nearestChain(level, frogBase(vault.getBlockPos()));
             if (spot == null) {
                 return CANNOT_SEND;
@@ -458,6 +479,7 @@ public final class VaultLogistics {
             if (wearer == null) {
                 return CANNOT_SEND;
             }
+            at = wearer.position();
             final ChainSpot spot = nearestChain(wearer.level(), wearer.position().add(0, WORN_BASE, 0));
             if (spot == null) {
                 return CANNOT_SEND;
@@ -472,19 +494,21 @@ public final class VaultLogistics {
             QUEUED.put(access.vaultKey(), true);
             return WAITING;
         }
-        sendSlots(access, data, spit);
+        sendSlots(access, data, level, at, spit);
         return null;
     }
 
-    private static void sendSlots(final VaultAccess access, final VaultLogisticsData data, final Consumer<ItemStack> spit) {
+    private static void sendSlots(final VaultAccess access, final VaultLogisticsData data, final Level level, final Vec3 at, final Consumer<ItemStack> spit) {
         final List<ItemStack> items = packingSlots(access);
+        logisticsSound(access, level, at, PACKAGE_SOUND);
         new VaultLogisticsSlots(access).clearContent();
         QUEUED.remove(access.vaultKey());
         access.vaultChanged();
         spit.accept(pack(items, data.address()));
     }
 
-    public static boolean tryQueued(final VaultAccess access, final Function<String, String> blocker, final Consumer<ItemStack> spit) {
+    public static boolean tryQueued(final VaultAccess access, final Level level, final Vec3 at, final Function<String, String> blocker,
+                                    final Consumer<ItemStack> spit) {
         if (!queued(access)) {
             return false;
         }
@@ -495,7 +519,7 @@ public final class VaultLogistics {
         }
         final String problem = blocker.apply(data.address());
         if (problem == null) {
-            sendSlots(access, data, spit);
+            sendSlots(access, data, level, at, spit);
             return true;
         }
         if (!BUSY.equals(problem)) {
@@ -646,18 +670,18 @@ public final class VaultLogistics {
         return player.position().add(0, WORN_BASE, 0);
     }
 
-    public static void linkEffect(final Level level, final Vec3 base, @Nullable final Entity wearer) {
+    public static void linkEffect(final VaultAccess access, final Level level, final Vec3 base, @Nullable final Entity wearer) {
         if (!(level instanceof final ServerLevel server)) {
             return;
         }
         if (wearer != null) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(wearer, new PortAVaultPackets.WornLink(wearer.getId(), 0, 0, 0));
-            AllSoundEvents.STOCK_LINK.playOnServer(level, wearer.blockPosition(), 1, 1);
+            logisticsSound(access, level, Vec3.atCenterOf(wearer.blockPosition()), LINK_SOUND);
             return;
         }
         PacketDistributor.sendToPlayersNear(server, null, base.x, base.y, base.z, LINK_RANGE,
                 new PortAVaultPackets.WornLink(-1, base.x, base.y - WORN_BASE + LINK_ABOVE_BOTTOM, base.z));
-        AllSoundEvents.STOCK_LINK.playOnServer(level, BlockPos.containing(base), 1, 1);
+        logisticsSound(access, level, Vec3.atCenterOf(BlockPos.containing(base)), LINK_SOUND);
     }
     //#endregion
 
@@ -710,7 +734,7 @@ public final class VaultLogistics {
             if (spot == null) {
                 return;
             }
-            tryQueued(access, address -> blocker(level, spot.conveyor(), spot.target(), address), box -> spitWorn(player, spot, box));
+            tryQueued(access, level, player.position(), address -> blocker(level, spot.conveyor(), spot.target(), address), box -> spitWorn(player, spot, box));
             return;
         }
         if (catches && now % CATCH_INTERVAL == 0) {
