@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": { "item": "create:packager" },
+    "P": { "item": "create:cardboard" },
+    "R": { "item": "minecraft:redstone" },
+    "S": { "tag": "c:strings" },
+    "T": { "item": "create:package_frogport" },
+    "Z": { "tag": "c:nuggets/zinc" }
+  },
+  "pattern": [
+    "ZTZ",
+    "PCP",
+    "SRS"
+  ],
+  "result": { "count": 1, "id": "simulatedhoses:port_a_vault_logistics_upgrade" }
+}

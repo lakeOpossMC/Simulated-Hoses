@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": { "item": "minecraft:blast_furnace" },
+    "C": { "item": "create:brass_hand" },
+    "L": { "item": "minecraft:smoker" },
+    "R": { "item": "minecraft:redstone" },
+    "S": { "tag": "c:strings" },
+    "T": { "item": "minecraft:furnace" },
+    "Z": { "tag": "c:nuggets/zinc" }
+  },
+  "pattern": [
+    "ZTZ",
+    "LCB",
+    "SRS"
+  ],
+  "result": { "count": 1, "id": "simulatedhoses:port_a_vault_processing_upgrade" }
+}
