@@ -1,6 +1,9 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:block/crafting_table_top"
-  }
+    "layer0": "simulatedhoses:item/port_a_vault_upgrade/crafting"
+  },
+  "overrides": [
+    { "predicate": { "simulatedhoses:active": 1 }, "model": "simulatedhoses:item/port_a_vault_crafting_upgrade_active" }
+  ]
 }

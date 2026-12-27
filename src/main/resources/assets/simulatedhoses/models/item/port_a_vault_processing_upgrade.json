@@ -1,6 +1,9 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:block/blast_furnace_front"
-  }
+    "layer0": "simulatedhoses:item/port_a_vault_upgrade/processing"
+  },
+  "overrides": [
+    { "predicate": { "simulatedhoses:active": 1 }, "model": "simulatedhoses:item/port_a_vault_processing_upgrade_active" }
+  ]
 }

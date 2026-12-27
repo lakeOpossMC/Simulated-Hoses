@@ -1,3 +1,9 @@
 {
-  "parent": "create:block/package_frogport/item"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "simulatedhoses:item/port_a_vault_upgrade/logistics"
+  },
+  "overrides": [
+    { "predicate": { "simulatedhoses:active": 1 }, "model": "simulatedhoses:item/port_a_vault_logistics_upgrade_active" }
+  ]
 }
